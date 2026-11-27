@@ -47,6 +47,19 @@
 
 .home-card.cc-country .report-card_cta > * {
   min-height: 0;
+  /* link keeps its own width, left-aligned (a grid item would stretch) */
+  justify-self: start;
+}
+
+/* No hover underline on the card link: the whole card already reacts. */
+.home-card.cc-country .button.cc-link::after {
+  display: none;
+}
+
+/* Only the hovered card grows when its link opens; the others keep their
+   height instead of stretching to the tallest one in the row. */
+.reports_row {
+  align-items: flex-start;
 }
 
 .home-card.cc-country:hover .report-card_cta,
