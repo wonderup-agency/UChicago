@@ -2,7 +2,8 @@
 // ecosystem-map
 // --------------------------------------------------
 // Draws the world map of tracked ecosystems into [data-map-canvas] from
-// dist/data/ecosystem-map.json, toggles between metric A / B
+// dist/data/ecosystem-map.json (geometry and city positions taken from the
+// Figma map component Location=Homepage, 11582:89635: card units 1360x834), toggles between metric A / B
 // ([data-map-metric]) and shows a tooltip ([data-map-tip]) on hover/focus.
 // --------------------------------------------------
 import { loadJson, reducedMotion, easeOutCubic } from '../utils/motion.js'
@@ -29,23 +30,31 @@ const LABEL_SIDE = {
 }
 // Mobile zoom regions (map units, 4:3 to match the mobile canvas)
 const REGIONS = [
-  { key: 'americas', label: 'Americas', box: [110, 200, 460, 345] },
-  { key: 'emea', label: 'Europe & Africa', box: [500, 130, 440, 330] },
-  { key: 'asia', label: 'Asia', box: [860, 200, 400, 300] },
+  { key: 'americas', label: 'Americas', box: [100, 160, 520, 390] },
+  { key: 'emea', label: 'Europe & Africa', box: [540, 110, 440, 330] },
+  { key: 'asia', label: 'Asia', box: [880, 170, 400, 300] },
   { key: 'world', label: 'World', box: null },
 ]
 const MOBILE = '(max-width: 767px)'
 
-// Score tiers → Map/Beacon color tokens (same scale as the Atlas) and dot
-// radius in map units. Figma data dots are 44/38/34/30px with the white ring.
-const tier = (v) =>
-  v >= 90
-    ? ['var(--_color---map--beacon-dark)', 11]
-    : v >= 80
-      ? ['var(--_color---map--beacon-regular)', 9.5]
-      : v >= 70
-        ? ['var(--_color---map--beacon-light)', 8]
-        : ['var(--_color---map--beacon-lighter)', 6.5]
+// Beacon tier by rank within the current metric, like the Figma map: the
+// top 4 are big (r 14), the next 3 medium (12), the next 3 small (10) and
+// the rest extra small (8), on the Map/Beacon scale. Radius in map units;
+// the 2px white ring is a CSS stroke.
+const TIERS = [
+  [4, 'var(--_color---map--beacon-dark)', 14],
+  [7, 'var(--_color---map--beacon-regular)', 12],
+  [10, 'var(--_color---map--beacon-light)', 10],
+  [Infinity, 'var(--_color---map--beacon-lighter)', 8],
+]
+const tierOf = (rank) => {
+  const t = TIERS.find(([max]) => rank < max)
+  return [t[1], t[2]]
+}
+const ranks = (cities, m) => {
+  const order = cities.slice().sort((p, q) => q[m] - p[m])
+  return new Map(order.map((c, i) => [c, i]))
+}
 
 function placeLabel(g, c, r) {
   const n = g.querySelector('.map_city-name')
@@ -96,13 +105,15 @@ export default async function (elements) {
     svg.setAttribute('class', 'map_svg')
     svg.setAttribute('aria-hidden', 'true')
     svg.innerHTML =
-      `<path class="map_grat" d="${MAP.grat}"/>` +
-      MAP.countries
-        .map(
-          (c) =>
-            `<path class="map_country${c.h ? ' is-tracked' : ''}" d="${c.d}"/>`
-        )
-        .join('')
+      `<g class="map_grid" transform="translate(${MAP.grid.x} ${MAP.grid.y})">${MAP.grid.svg}</g>` +
+      `<g transform="translate(${MAP.land.x} ${MAP.land.y})">` +
+      MAP.land.d.map((d) => `<path class="map_land" d="${d}"/>`).join('') +
+      `</g><g transform="translate(${MAP.tracked.x} ${MAP.tracked.y})">` +
+      MAP.tracked.d
+        .map((d) => `<path class="map_country is-tracked" d="${d}"/>`)
+        .join('') +
+      '</g>'
+    const rankA = ranks(MAP.cities, 'a')
 
     const cities = MAP.cities.map((c) => {
       const g = document.createElementNS(SVG_NS, 'g')
@@ -110,7 +121,7 @@ export default async function (elements) {
       g.setAttribute('tabindex', '0')
       g.setAttribute('role', 'button')
       g.dataset.side = LABEL_SIDE[c.n] || 'a'
-      const [col, r] = tier(c.a)
+      const [col, r] = tierOf(rankA.get(c))
       g.innerHTML =
         `<circle class="map_city-ring" cx="${c.x}" cy="${c.y}" r="${r}"/>` +
         `<circle class="map_city-dot" cx="${c.x}" cy="${c.y}" r="${r}"/>` +
@@ -196,6 +207,7 @@ export default async function (elements) {
     const setMetric = (m) => {
       if (m === metric) return
       metric = m
+      const rank = ranks(MAP.cities, m)
       toggles.forEach((t) => {
         const on = t.dataset.mapMetric === m
         t.classList.toggle('cc-active', on)
@@ -205,7 +217,7 @@ export default async function (elements) {
         setTimeout(
           () => {
             const v = c[m]
-            const [col, r] = tier(v)
+            const [col, r] = tierOf(rank.get(c))
             g.style.setProperty('--city-color', col)
             g.querySelectorAll('circle').forEach((el) =>
               el.setAttribute('r', r)

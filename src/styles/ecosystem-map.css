@@ -7,18 +7,19 @@
   overflow: visible;
 }
 
-.map_grat {
-  fill: none;
-  stroke: var(--_color---neutral--border);
-  stroke-width: 1;
+.map_grid {
+  /* Figma Grids/Globe: meridian ellipses + latitude lines, 70% opacity */
+  opacity: 0.7;
+  pointer-events: none;
 }
 
-.map_country {
-  /* Figma map (Location=Homepage): grey land, tracked countries light blue */
-  fill: var(--_color---neutral--lighter);
-  stroke: var(--_color---neutral--white);
-  stroke-width: 0.8;
-  transition: fill 300ms ease;
+.map_grid :is(ellipse, circle, line, rect) {
+  fill: none;
+}
+
+.map_land {
+  /* Figma political map: one land shape, borders are the gaps */
+  fill: var(--_color---map--land);
 }
 
 .map_country.is-tracked {
@@ -34,8 +35,7 @@
   fill: var(--city-color);
   /* white ring around each beacon, as in Figma "data dot" */
   stroke: var(--_color---neutral--white);
-  stroke-width: 3;
-  paint-order: stroke;
+  stroke-width: 2;
   transition:
     r 600ms cubic-bezier(0.3, 1.4, 0.5, 1),
     fill 600ms ease;
@@ -171,7 +171,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .map_city-dot,
-  .map_country,
   .map_region,
   [data-map-tip] {
     transition: none;
