@@ -1,69 +1,66 @@
 // --------------------------------------------------
 // survey
 // --------------------------------------------------
-// Five-question benchmark teaser. Each .survey_step holds a question and
-// option buttons; picking one advances to the next step (fade swap), fills
-// the progress bar and finally shows the "done" step with its real CTA link.
+// Benchmark teaser on the home page. Only the first question is shown; the
+// progress bar and counter are hidden. Each option is a real link to the
+// benchmark page with the answer in the URL (?investor=venture-capital),
+// where the rest of the questions live. Clicking marks the option active
+// before the page changes.
+//
+// Webflow hooks:
+// - root [data-component="survey"], optional data-survey-url (default
+//   "/benchmark") and data-survey-key (param name, default "investor")
+// - .survey_step (the first non-"done" step is used)
+// - .survey_options .button (optional data-value; else the label is slugged)
+// - [data-survey-bar] / [data-survey-count]: hidden here
 // --------------------------------------------------
-import { reducedMotion } from '../utils/motion.js'
 import '../styles/survey.css'
+
+const slug = (s) =>
+  s
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '')
 
 export default function (elements) {
   elements.forEach((root) => {
     const steps = [...root.querySelectorAll('.survey_step')]
+    const first = steps.find((s) => s.dataset.surveyStep !== 'done')
+    if (!first) return
+
+    // One question only: show the first step, hide the rest and the progress.
+    steps.forEach((s) => s.classList.toggle('cc-active', s === first))
     const bar = root.querySelector('[data-survey-bar]')
+    // The bar usually sits in a track: hide the track, never the root or a step.
+    if (bar) {
+      const track = bar.parentElement
+      const safe = track && track !== root && !track.matches('.survey_step')
+      // Inline display: a Webflow display class would override [hidden].
+      ;(safe ? track : bar).style.display = 'none'
+    }
     const count = root.querySelector('[data-survey-count]')
-    const total = steps.filter((s) => s.dataset.surveyStep !== 'done').length
-    if (!steps.length || !total) return
+    if (count) count.style.display = 'none'
 
-    let current = Math.max(
-      0,
-      steps.findIndex((s) => s.classList.contains('cc-active'))
-    )
-    const swapMs = reducedMotion() ? 0 : 280
+    const base = root.dataset.surveyUrl || '/benchmark'
+    const key = root.dataset.surveyKey || 'investor'
+    const options = [...first.querySelectorAll('.survey_options .button')]
 
-    const paint = () => {
-      const shown = Math.min(current + 1, total)
-      if (bar) bar.style.transform = `scaleX(${shown / total})`
-      if (count) count.textContent = `${shown} / ${total}`
-    }
-
-    const goTo = (i) => {
-      const from = steps[current]
-      const to = steps[i]
-      if (!to) return
-      from.classList.add('is-leaving')
-      setTimeout(() => {
-        from.classList.remove('cc-active', 'is-leaving')
-        to.classList.add('cc-active')
-        current = i
-        paint()
-        const first = to.querySelector('.button')
-        if (first && root.contains(document.activeElement)) first.focus()
-      }, swapMs)
-    }
-
-    steps.forEach((step, i) => {
-      if (step.dataset.surveyStep === 'done') return
-      const options = [...step.querySelectorAll('.survey_options .button')]
-      options.forEach((opt) => {
-        opt.setAttribute('role', 'button')
-        opt.setAttribute(
-          'aria-pressed',
-          String(opt.classList.contains('cc-active'))
-        )
-        opt.addEventListener('click', (e) => {
-          e.preventDefault()
-          options.forEach((o) => {
-            const on = o === opt
-            o.classList.toggle('cc-active', on)
-            o.setAttribute('aria-pressed', String(on))
-          })
-          setTimeout(() => goTo(i + 1), reducedMotion() ? 0 : 380)
-        })
-      })
+    options.forEach((opt) => {
+      const label = (opt.querySelector('.btn-text') || opt).textContent || ''
+      const value = opt.dataset.value || slug(label)
+      const url = new URL(base, window.location.origin)
+      if (value) url.searchParams.set(key, value)
+      const link = opt.matches('a') ? opt : opt.querySelector('a')
+      if (link) {
+        link.href = url.pathname + url.search
+        link.removeAttribute('target')
+      }
+      opt.removeAttribute('role')
+      opt.removeAttribute('aria-pressed')
+      opt.addEventListener('click', () =>
+        options.forEach((o) => o.classList.toggle('cc-active', o === opt))
+      )
     })
-
-    paint()
   })
 }

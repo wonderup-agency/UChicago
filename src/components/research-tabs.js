@@ -8,7 +8,8 @@
 // Tabs change on click (not hover) and autoplay every AUTOPLAY_MS on desktop.
 // The progress line under the active tab is a CSS animation; its animationend
 // is the clock, so pausing (hover, focus, offscreen, hidden tab) is just
-// animation-play-state. A click restarts the countdown on the chosen tab.
+// animation-play-state (keyboard focus, offscreen, hidden tab; not hover).
+// A click restarts the countdown on the chosen tab and autoplay continues.
 //
 // Below 768px it becomes an accordion: each pane is moved right under its
 // tab (no duplicated content, so Webflow props keep working), one item open
@@ -174,9 +175,12 @@ export default function (elements) {
         if (e.animationName !== 'research-progress' || accordion) return
         select((current + 1) % tabs.length)
       })
-      root.addEventListener('mouseenter', () => setPaused('hover', true))
-      root.addEventListener('mouseleave', () => setPaused('hover', false))
-      root.addEventListener('focusin', () => setPaused('focus', true))
+      // No hover pause (it read as "it broke"). Keyboard focus still pauses so
+      // the content does not change under a screen reader; a mouse click
+      // focuses the tab too, but :focus-visible is false then, so it doesn't.
+      root.addEventListener('focusin', (e) =>
+        setPaused('focus', e.target.matches(':focus-visible'))
+      )
       root.addEventListener('focusout', (e) => {
         if (!root.contains(e.relatedTarget)) setPaused('focus', false)
       })
