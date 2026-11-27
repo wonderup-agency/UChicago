@@ -47,15 +47,13 @@ const P = {
   breath: 10,
   swirl: 0.3,
   // Antigravity-style motion: a slow sine ripple (px) on top of the noise.
-  wave: 2.5,
+  wave: 1.2,
   // Blues from the Figma hero dots, lighter than before (25 nov feedback):
-  // light → mid → lavender, picked per particle by a slow noise field. The
-  // ring tints the particles it gathers a little deeper.
+  // light → mid → lavender, picked per particle by a slow noise field.
   colors: ['#bccdf9', '#9cb5f5', '#bab7f3'],
-  ringColor: '#7d9bed',
-  // Cursor ring (hero + research only): lag, idle strength.
+  // Cursor ring (hero + research only): lag; no ring without a pointer.
   ringLag: 2.4,
-  ringIdle: 0.45,
+  ringIdle: 0,
   scrollDrag: 1,
   river: 16,
   riverBoost: 2.5,
@@ -214,9 +212,10 @@ float idleMotion(inout vec2 px, float amp){
   float n = snoise(vec3(px*0.004 + 31.0, t*0.25));
   return mix(1.0, 0.78 + 0.5*pow(n*0.5+0.5, 2.0), min(amp*4.0, 1.0));
 }
-// Cursor ring (Antigravity): a ring follows the pointer with lag (or wanders
-// on its own). Particles near its radius gather onto it, swirl a little and
-// grow; the ones inside grow slightly. Returns (size factor, color mix).
+// Cursor ring (Antigravity, toned down 27 nov): a ring follows the pointer
+// with lag and only gently nudges the particles near its radius toward it
+// (small pull + tiny swirl). No growth, no tint, nothing without a pointer.
+// Returns (size factor, unused).
 vec2 ring(inout vec2 px, float k){
   if (k <= 0.001) return vec2(1.0, 0.0);
   vec2 dv = px - uRing; float d = length(dv); vec2 dir = dv/max(d, 0.001);
@@ -225,12 +224,12 @@ vec2 ring(inout vec2 px, float k){
   float w = R*0.34, w2 = R*0.11;
   float band = smoothstep(R - 2.0*w, R, de) - smoothstep(R, R + w, de);
   float thin = smoothstep(R - 2.0*w2, R, de) - smoothstep(R, R + w2, de);
-  float inner = smoothstep(R + w2, R*0.55, de);
   band = clamp(band, 0.0, 1.0); thin = clamp(thin, 0.0, 1.0);
-  px -= dir*(d - R)*pow(thin, 0.75)*0.32*k;
-  px += vec2(-dir.y, dir.x)*band*7.0*k*sin(uTime*0.9 + aRand.x*6.2831);
-  float grow = 1.0 + (band*band*0.55 + pow(thin, 3.0)*0.9 + inner*0.12)*k;
-  return vec2(grow, clamp(band*1.15, 0.0, 1.0)*k);
+  px -= dir*(d - R)*pow(thin, 0.75)*0.12*k;
+  px += vec2(-dir.y, dir.x)*band*2.0*k*sin(uTime*0.9 + aRand.x*6.2831);
+  // Very subtle (27 nov feedback): it only nudges particles, no growth or tint.
+  float grow = 1.0;
+  return vec2(grow, 0.0);
 }
 vec3 palette(vec2 px){
   float c = snoise(vec3(px*0.0016 + 7.3, uTime*0.07))*0.5 + 0.5;
@@ -245,7 +244,7 @@ uniform float uTime, uDelay, uHeroBlend, uResBlend, uSwirl, uBreath, uWave;
 uniform float uPR, uPoint, uVel, uRiver, uRiverT, uRush, uRingR, uRingK;
 uniform float uBandC[37]; uniform float uBandW[37];
 uniform vec2 uHeroC, uRes, uRing;
-uniform vec3 uC1, uC2, uC3, uCRing;
+uniform vec3 uC1, uC2, uC3;
 varying float vAlpha, vSize; varying vec3 vColor;
 `
 
@@ -257,7 +256,7 @@ const OUTPUT = `
   float drawn = max(size, 1.3);
   gl_PointSize = drawn*uPR;
   vSize = drawn*uPR;
-  vColor = mix(palette(px), uCRing, rg.y*0.45);
+  vColor = palette(px);
 `
 
 const VERTEX = `
@@ -637,7 +636,6 @@ export default async function (elements) {
     uC1: { value: new Color(P.colors[0]) },
     uC2: { value: new Color(P.colors[1]) },
     uC3: { value: new Color(P.colors[2]) },
-    uCRing: { value: new Color(P.ringColor) },
     uRiver: { value: P.river },
     uRiverT: { value: 0 },
     uBandC: { value: BAND_C },
