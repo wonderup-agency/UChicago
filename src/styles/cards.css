@@ -15,7 +15,9 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  border-radius: inherit;
+  /* inner radius = card radius (24px) minus its 2px border, so the glow
+     meets the border without white slivers in the corners */
+  border-radius: calc(1.5rem - 2px);
   background: radial-gradient(
     130% 75% at 50% 115%,
     var(--_color---secondary--light-blue) 0%,
@@ -39,9 +41,13 @@
 .home-card.cc-country .report-card_cta {
   display: grid;
   grid-template-rows: 0fr;
+  /* Closed: cancel the body's 1.5rem row gap so the text sits on the card's
+     bottom padding. Open: 2rem from the text, as in Figma (State=Hover). */
+  margin-top: -1.5rem;
   opacity: 0;
   transition:
     grid-template-rows 450ms cubic-bezier(0.22, 1, 0.36, 1),
+    margin-top 450ms cubic-bezier(0.22, 1, 0.36, 1),
     opacity 300ms ease;
 }
 
@@ -65,12 +71,14 @@
 .home-card.cc-country:hover .report-card_cta,
 .home-card.cc-country:focus-within .report-card_cta {
   grid-template-rows: 1fr;
+  margin-top: 0.5rem;
   opacity: 1;
 }
 
 @media (hover: none) {
   .home-card.cc-country .report-card_cta {
     grid-template-rows: 1fr;
+    margin-top: 0.5rem;
     opacity: 1;
   }
 }
