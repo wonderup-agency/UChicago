@@ -34,7 +34,7 @@ Both vertex shaders share one GLSL block (`COMMON`: helpers, `state()`, `idleMot
 
 ## Hero readability
 
-`particle-field.css` adds a soft white radial glow behind `.hero_content` (`::before`, `--_color---neutral--white` solid to 55%, opacity .96, `inset: -24% -20% 0%`, centered on the title and subtitle). `.hero_content` gets `position: relative` + `isolation: isolate` so the glow sits above the canvas and below the text. The hero secondary button (`.hero_btns` + secondary variant) gets a solid white background so particles never show through it; its hover tint is mixed on white so it stays opaque.
+`particle-field.css` adds a subtle white radial glow behind `.hero_content` (`::before`: white 78% → 50% at 45% → transparent, `inset: -12% -8% -4%`). Softened 27 nov (Pastel #6) so the shape behind the title still reads; it used to be solid white to 55%. `.hero_content` gets `position: relative` + `isolation: isolate` so the glow sits above the canvas and below the text. The hero secondary button (`.hero_btns` + secondary variant) gets a solid white background so particles never show through it; its hover tint is mixed on white so it stays opaque.
 
 Reduced motion: static shapes, no loop. No WebGL / software GPU: no canvas. DPR max 2, paused when the tab is hidden.
 

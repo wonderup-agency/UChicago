@@ -19,9 +19,10 @@
   }
 }
 
-/* Hero readability: a soft white glow behind the hero copy so the particle
-   shapes never compete with the title, subtitle and buttons. It sits above
-   the fixed canvas (z 0) and below the text (isolated stacking context). */
+/* Hero readability: a subtle white glow behind the hero copy. It sits above
+   the fixed canvas (z 0) and below the text (isolated stacking context).
+   Softened 27 nov (Pastel #6): smaller and translucent, so the shape behind
+   the title (the continents) still reads; the lighter dots do the rest. */
 .hero_content {
   position: relative;
   isolation: isolate;
@@ -32,15 +33,15 @@
   position: absolute;
   /* Centered on the title and subtitle; the buttons have their own
      solid background (below). */
-  inset: -24% -20% 0%;
+  inset: -12% -8% -4%;
   z-index: -1;
   pointer-events: none;
   background: radial-gradient(
     closest-side,
-    var(--_color---neutral--white) 55%,
-    transparent 100%
+    rgb(255 255 255 / 78%) 0%,
+    rgb(255 255 255 / 50%) 45%,
+    rgb(255 255 255 / 0%) 100%
   );
-  opacity: 0.96;
 }
 
 /* Hero secondary button: solid white so the particles never show through
