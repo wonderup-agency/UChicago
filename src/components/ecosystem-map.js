@@ -36,15 +36,16 @@ const REGIONS = [
 ]
 const MOBILE = '(max-width: 767px)'
 
-// Score tiers → brand color tokens and dot radius (map units)
+// Score tiers → Map/Beacon color tokens (same scale as the Atlas) and dot
+// radius in map units. Figma data dots are 44/38/34/30px with the white ring.
 const tier = (v) =>
   v >= 90
-    ? ['var(--_color---secondary--deep-blue)', 10]
+    ? ['var(--_color---map--beacon-dark)', 11]
     : v >= 80
-      ? ['var(--_color---secondary--bright-blue)', 8]
+      ? ['var(--_color---map--beacon-regular)', 9.5]
       : v >= 70
-        ? ['var(--_color---secondary--teal)', 7]
-        : ['var(--_color---secondary--bright-teal)', 5.5]
+        ? ['var(--_color---map--beacon-light)', 8]
+        : ['var(--_color---map--beacon-lighter)', 6.5]
 
 function placeLabel(g, c, r) {
   const n = g.querySelector('.map_city-name')

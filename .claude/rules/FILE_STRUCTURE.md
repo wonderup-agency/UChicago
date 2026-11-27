@@ -10,6 +10,7 @@
 │   ├── data/                      JSON fetched at runtime (emitted to dist/data/): ecosystem-map, particles, atlas (lab data, built by atlas-build), atlas-world (110m TopoJSON)
 │   ├── styles/
 │   │   ├── buttons.css            Button extras Webflow can't do: arrow nudge, link underline, disabled, cc-round
+│   │   ├── cards.css              Card hover glow, country report link reveal, Team avatar float
 │   │   ├── dropdown.css           Custom dropdown popup (used by utils/dropdown.js)
 │   │   ├── list-row.css           Shared row pattern: numbering (01, 02…) + hover
 │   │   ├── news-article.css       News article template: authors commas, body subtitles

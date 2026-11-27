@@ -18,3 +18,64 @@
   opacity: 0;
   transform: translateY(16px);
 }
+
+/* Row hover (Figma "blog article row" 11582:90591): the whole row is the
+   link (the button's u-link-cover stretches over it), the 36px circle fills
+   maroon with a white arrow, and the article thumbnail floats by the cursor. */
+.news_row {
+  position: relative;
+}
+
+.news_row .button.cc-round {
+  position: static;
+  width: 2.25rem;
+  height: 2.25rem;
+  align-self: center;
+}
+
+.news_row:hover .button.cc-round,
+.news_row:focus-within .button.cc-round {
+  border-color: var(--_color---primary--maroon);
+  background-color: var(--_color---primary--maroon);
+  color: var(--_color---neutral--white);
+}
+
+/* Thumbnails live hidden in each row; JS copies the hovered one here. */
+.news_thumb {
+  display: none;
+}
+
+.news_float {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 50;
+  width: 18.75rem;
+  height: 12.5rem;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 250ms ease,
+    scale 350ms cubic-bezier(0.22, 1, 0.36, 1);
+  scale: 0.92;
+}
+
+.news_float.is-visible {
+  opacity: 1;
+  scale: 1;
+}
+
+.news_float img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (hover: none), (prefers-reduced-motion: reduce) {
+  .news_float {
+    display: none;
+  }
+}

@@ -3,11 +3,73 @@
 // --------------------------------------------------
 // News section: the title lights up word by word as it scrolls into view
 // ([data-news-title]) and each article row ([data-news-row]) slides in.
+// On hover, a row's thumbnail (.news_thumb img, hidden in the row; Figma
+// "Floating IMG" 300x200) follows the cursor. Rows without a real image
+// show nothing. Skipped on touch screens.
 // --------------------------------------------------
 import { reducedMotion } from '../utils/motion.js'
 import '../styles/news-reveal.css'
 
+// Webflow's empty Image element points to its placeholder asset.
+const realSrc = (img) =>
+  img && img.getAttribute('src') && !/placeholder/i.test(img.src)
+    ? img.currentSrc || img.src
+    : ''
+
+function floatThumbs(section, rows) {
+  if (!window.matchMedia('(hover: hover)').matches) return
+  const items = rows
+    .map((row) => ({ row, src: realSrc(row.querySelector('.news_thumb')) }))
+    .filter((x) => x.src)
+  if (!items.length) return
+
+  const box = document.createElement('div')
+  box.className = 'news_float'
+  box.setAttribute('aria-hidden', 'true')
+  const img = document.createElement('img')
+  img.alt = ''
+  box.append(img)
+  document.body.append(box)
+
+  let x = 0,
+    y = 0,
+    tx = 0,
+    ty = 0,
+    raf = 0
+  const loop = () => {
+    x += (tx - x) * 0.18
+    y += (ty - y) * 0.18
+    box.style.transform = `translate3d(${x}px, ${y}px, 0)`
+    raf =
+      Math.abs(tx - x) + Math.abs(ty - y) > 0.5
+        ? requestAnimationFrame(loop)
+        : 0
+  }
+  // Sits right of and below the cursor, like the Figma frame.
+  const aim = (e) => {
+    tx = e.clientX + 24
+    ty = e.clientY - box.offsetHeight / 2
+    if (!raf) raf = requestAnimationFrame(loop)
+  }
+  items.forEach(({ row, src }) => {
+    row.addEventListener('pointerenter', (e) => {
+      img.src = src
+      tx = x = e.clientX + 24
+      ty = y = e.clientY - box.offsetHeight / 2
+      box.style.transform = `translate3d(${x}px, ${y}px, 0)`
+      box.classList.add('is-visible')
+    })
+    row.addEventListener('pointermove', aim)
+    row.addEventListener('pointerleave', () =>
+      box.classList.remove('is-visible')
+    )
+  })
+}
+
 export default function (elements) {
+  elements.forEach((section) =>
+    floatThumbs(section, [...section.querySelectorAll('[data-news-row]')])
+  )
   if (reducedMotion()) return
 
   elements.forEach((section) => {
