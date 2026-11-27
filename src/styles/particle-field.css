@@ -18,28 +18,3 @@
     transition: none;
   }
 }
-
-/* Hero readability: a subtle white glow behind the hero copy. It sits above
-   the fixed canvas (z 0) and below the text (isolated stacking context).
-   Softened 27 nov (Pastel #6): smaller and translucent, so the shape behind
-   the title (the continents) still reads; the lighter dots do the rest. */
-.hero_content {
-  position: relative;
-  isolation: isolate;
-}
-
-.hero_content::before {
-  content: '';
-  position: absolute;
-  /* Centered on the title and subtitle; the buttons have their own
-     solid background (below). */
-  inset: -12% -8% -4%;
-  z-index: -1;
-  pointer-events: none;
-  background: radial-gradient(
-    closest-side,
-    rgb(255 255 255 / 78%) 0%,
-    rgb(255 255 255 / 50%) 45%,
-    rgb(255 255 255 / 0%) 100%
-  );
-}
