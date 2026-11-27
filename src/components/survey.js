@@ -49,7 +49,7 @@ export default function (elements) {
     options.forEach((opt) => {
       const label = (opt.querySelector('.btn-text') || opt).textContent || ''
       const value = opt.dataset.value || slug(label)
-      const url = new URL(base, window.location.origin)
+      const url = new window.URL(base, window.location.origin)
       if (value) url.searchParams.set(key, value)
       const link = opt.matches('a') ? opt : opt.querySelector('a')
       if (link) {

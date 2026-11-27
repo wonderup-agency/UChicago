@@ -17,6 +17,10 @@
 //               from Figma "Masked Hero asset", right-aligned and clipped to
 //               its frame like an overflow-hidden image
 //   dust/off  → traveler: dust/off states; layers: ignored
+// Motion (after Google Antigravity): soft multi-scale noise + sine ripple,
+// sizes twinkle, colors drift between three Figma blues, and a cursor ring
+// (hero + research only) gathers and grows the particles near its radius.
+// Rivers and Team have no cursor interaction.
 // Reduced motion: static shapes, no loop. No WebGL / software GPU: no canvas.
 // --------------------------------------------------
 import {
@@ -41,19 +45,37 @@ const P = {
   morph: 2.2,
   delay: 0.35,
   breath: 10,
-  drift: 7,
   swirl: 0.3,
-  mouseRadius: 230,
-  mouseForce: 16,
-  mouseChaos: 0.35,
-  color: '#7ea0f0',
+  // Antigravity-style motion: a slow sine ripple (px) on top of the noise.
+  wave: 2.5,
+  // Blues from the Figma hero dots, lighter than before (25 nov feedback):
+  // light → mid → lavender, picked per particle by a slow noise field. The
+  // ring tints the particles it gathers a little deeper.
+  colors: ['#bccdf9', '#9cb5f5', '#bab7f3'],
+  ringColor: '#7d9bed',
+  // Cursor ring (hero + research only): lag, idle strength.
+  ringLag: 2.4,
+  ringIdle: 0.45,
   scrollDrag: 1,
   river: 16,
   riverBoost: 2.5,
+  // First river after research: faster, with gusts (designer: "a rush").
+  rush: 1.9,
 }
 // No clipping: a rect far larger than any screen.
 const NO_CLIP = [-1e4, -1e4, 1e4, 1e4]
 const KIND = { hero: 0, research: 1, band: 2, dust: 2, team: 2, arc: 2, off: 2 }
+// Cursor ring weight per state: only the big shapes react (Caro: no mouse
+// interaction on the rivers or the Team card).
+const RING = {
+  hero: 1,
+  research: 1,
+  band: 0,
+  dust: 0.6,
+  team: 0,
+  arc: 0,
+  off: 0,
+}
 const MOT = {
   hero: 1,
   research: 1,
@@ -101,13 +123,9 @@ float snoise(vec3 v){
   return 42.0*dot(m*m,vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3)));
 }`
 
-const VERTEX = `
-attribute vec4 aHeroA, aHeroB, aResA, aResB, aSeg, aRand;
-uniform float uTime, uDelay, uHeroBlend, uResBlend, uKind, uMot, uOpacity, uSwirl, uBreath, uDrift;
-uniform float uMouseR, uMouseF, uMouseK, uChaos, uPR, uPoint, uVel, uRiver, uRiverT;
-uniform float uBandC[37]; uniform float uBandW[37];
-uniform vec4 uAnc; uniform float uReveal; uniform vec2 uHeroC, uRes, uMouse, uMouseSlow;
-varying float vAlpha, vSize;
+// Shared by both vertex shaders: helpers, the per-kind state (hero /
+// research / layer shapes, incl. the rivers) and the Antigravity-style motion.
+const COMMON = `
 ${NOISE}
 float ease(float t){ return t*t*t*(t*(t*6.0-15.0)+10.0); }
 vec2 rot(vec2 v, float a){ float c=cos(a), s=sin(a); return vec2(c*v.x-s*v.y, s*v.x+c*v.y); }
@@ -133,6 +151,18 @@ vec2 bandAt(float x){
   }
   return vec2(mix(c0, c1, t), mix(w0, w1, t));
 }
+// River: particles stream along the Figma band while the band itself rolls
+// like a travelling wave (the curve undulates in the flow direction, the
+// width breathes). Speeds are close to each other, so the flow reads even.
+// uRush > 0: faster, with more spread between lanes (designer: "a rush").
+vec2 riverWave(float x, float dir){
+  float t = uTime;
+  return vec2(
+    26.0*sin(x*0.0085 - dir*t*(1.1 + uRush*0.9))
+      + 11.0*sin(x*0.019 + dir*t*0.7 + 1.3),
+    1.0 + 0.14*sin(x*0.006 - dir*t*0.8 + 0.4)
+  );
+}
 void state(float kind, vec4 seg, vec4 anc, out vec2 px, out float r, out float o, out float m){
   vec2 p; float e;
   if (kind < 0.5) {
@@ -147,52 +177,105 @@ void state(float kind, vec4 seg, vec4 anc, out vec2 px, out float r, out float o
   } else {
     unpack(seg, p, r, o); m = 1.0;
     if (abs(anc.w) > 0.5 && abs(anc.w) < 1.5) {
+      float dir = sign(anc.w);
       vec2 b0 = bandAt(p.x);
       float across = (p.y - b0.x) / b0.y;
-      float v = uRiver * (0.55 + 0.9*aRand.x) * (1.15 - 0.35*abs(across));
-      float xn = mod(p.x + sign(anc.w)*uRiverT*v + 740.0, 1480.0) - 740.0;
+      float lane = mix(0.8 + 0.4*aRand.x, 0.55 + 1.1*aRand.x, uRush);
+      float v = uRiver * lane * (1.1 - 0.25*abs(across));
+      float xn = mod(p.x + dir*uRiverT*v + 740.0, 1480.0) - 740.0;
       vec2 b1 = bandAt(xn);
-      p = vec2(xn, b1.x + across*b1.y);
+      vec2 w = riverWave(xn, dir);
+      p = vec2(xn, b1.x + w.x + across*b1.y*w.y);
       o *= smoothstep(740.0, 700.0, abs(xn));
-      m = 0.6;
+      m = 0.45;
     } else if (anc.w > 1.5) {
       vec2 C = vec2(350.0, 266.0);
       vec2 q = p - C; float rr = max(length(q), 40.0);
       float th = atan(q.y, q.x); if (th < 1.0) th += 6.28318;
-      float v = uRiver * 0.9 * (0.55 + 0.9*aRand.x) / rr;
+      float v = uRiver * 0.9 * (0.8 + 0.4*aRand.x) / rr;
       float tn = 2.95 + mod(th - 2.95 + uRiverT*v, 3.45);
+      rr += 14.0*sin(tn*5.0 - uTime*1.1) + 6.0*sin(tn*11.0 + uTime*0.7);
       p = C + rr*vec2(cos(tn), sin(tn));
       o *= smoothstep(2.95, 3.3, tn) * smoothstep(6.40, 6.05, tn);
       o *= smoothstep(680.0, 630.0, abs(p.x)) * smoothstep(266.0, 236.0, abs(p.y));
-      m = 0.5;
+      m = 0.4;
     }
   }
   px = anc.xy + p*anc.z;
 }
+// Antigravity-style idle motion: soft multi-scale noise, a slow sine ripple
+// and a twinkle in size. Returns the size factor.
+float idleMotion(inout vec2 px, float amp){
+  float t = uTime;
+  px += curl(vec3(px*0.0018, t*0.09)) * uBreath * (0.55+0.45*aRand.y) * amp;
+  px += curl(vec3(px*0.007+17.0, t*0.2)) * uBreath * 0.3 * aRand.w * amp;
+  px.x += sin(px.y*0.018 + t*1.6 + aRand.x*0.6) * uWave * amp;
+  px.y += cos(px.x*0.018 + t*1.2 + aRand.z*0.6) * uWave * amp;
+  float n = snoise(vec3(px*0.004 + 31.0, t*0.25));
+  return mix(1.0, 0.78 + 0.5*pow(n*0.5+0.5, 2.0), min(amp*4.0, 1.0));
+}
+// Cursor ring (Antigravity): a ring follows the pointer with lag (or wanders
+// on its own). Particles near its radius gather onto it, swirl a little and
+// grow; the ones inside grow slightly. Returns (size factor, color mix).
+vec2 ring(inout vec2 px, float k){
+  if (k <= 0.001) return vec2(1.0, 0.0);
+  vec2 dv = px - uRing; float d = length(dv); vec2 dir = dv/max(d, 0.001);
+  float R = uRingR;
+  float de = d + snoise(vec3(px*0.005, uTime*0.3))*R*0.09;
+  float w = R*0.34, w2 = R*0.11;
+  float band = smoothstep(R - 2.0*w, R, de) - smoothstep(R, R + w, de);
+  float thin = smoothstep(R - 2.0*w2, R, de) - smoothstep(R, R + w2, de);
+  float inner = smoothstep(R + w2, R*0.55, de);
+  band = clamp(band, 0.0, 1.0); thin = clamp(thin, 0.0, 1.0);
+  px -= dir*(d - R)*pow(thin, 0.75)*0.32*k;
+  px += vec2(-dir.y, dir.x)*band*7.0*k*sin(uTime*0.9 + aRand.x*6.2831);
+  float grow = 1.0 + (band*band*0.55 + pow(thin, 3.0)*0.9 + inner*0.12)*k;
+  return vec2(grow, clamp(band*1.15, 0.0, 1.0)*k);
+}
+vec3 palette(vec2 px){
+  float c = snoise(vec3(px*0.0016 + 7.3, uTime*0.07))*0.5 + 0.5;
+  c = smoothstep(0.0, 0.85, c*c);
+  return c < 0.6 ? mix(uC1, uC2, c/0.6) : mix(uC2, uC3, (c-0.6)/0.4);
+}
+`
+
+const UNIFORMS = `
+attribute vec4 aHeroA, aHeroB, aResA, aResB, aRand;
+uniform float uTime, uDelay, uHeroBlend, uResBlend, uSwirl, uBreath, uWave;
+uniform float uPR, uPoint, uVel, uRiver, uRiverT, uRush, uRingR, uRingK;
+uniform float uBandC[37]; uniform float uBandW[37];
+uniform vec2 uHeroC, uRes, uRing;
+uniform vec3 uC1, uC2, uC3, uCRing;
+varying float vAlpha, vSize; varying vec3 vColor;
+`
+
+// Shared tail: clip-space position, point size, color.
+const OUTPUT = `
+  vec2 clip = px/uRes*2.0 - 1.0; clip.y = -clip.y;
+  gl_Position = vec4(clip, 0.0, 1.0);
+  float size = 2.0*r*s*uPoint*grow;
+  float drawn = max(size, 1.3);
+  gl_PointSize = drawn*uPR;
+  vSize = drawn*uPR;
+  vColor = mix(palette(px), uCRing, rg.y*0.45);
+`
+
+const VERTEX = `
+attribute vec4 aSeg;
+uniform float uKind, uMot, uOpacity, uReveal, uRingW;
+uniform vec4 uAnc;
+${UNIFORMS}
+${COMMON}
 void main(){
   vec2 px; float r, o, m;
   state(uKind, aSeg, uAnc, px, r, o, m);
   float s = uAnc.z;
   float amp = m*uMot*s;
-  px += curl(vec3(px*0.0018, uTime*0.09)) * uBreath * (0.55+0.45*aRand.y) * amp;
-  px += curl(vec3(px*0.006+17.0, uTime*0.16)) * uBreath * 0.35 * aRand.w * amp;
-  float sp = 0.25 + aRand.x*0.6;
-  px += vec2(cos(uTime*sp + aRand.w*6.2831), sin(uTime*sp*1.31 + aRand.z*6.2831)) * uDrift * (0.3+aRand.y) * amp;
+  float grow = idleMotion(px, amp);
   px.y += clamp(uVel*0.035, -60.0, 60.0) * (0.15 + aRand.x);
-  vec2 mp = mix(uMouse, uMouseSlow, aRand.z*uChaos);
-  vec2 dm = px - mp; float dist = length(dm); vec2 md = dm/max(dist,0.001);
-  float edge = 1.0 + uChaos*0.25*snoise(vec3(md*1.2, uTime*0.15));
-  float rad = uMouseR * edge * mix(1.0, 0.75+aRand.y*0.5, uChaos);
-  float q = dist/rad;
-  float fall = exp(-q*q*2.5);
-  float str = uMouseF * uMouseK * mix(1.0, 0.6+0.8*aRand.x, uChaos);
-  px += (md + vec2(-md.y,md.x)*(aRand.w-0.5)*0.8*uChaos) * fall * str;
-  vec2 clip = px/uRes*2.0 - 1.0; clip.y = -clip.y;
-  gl_Position = vec4(clip, 0.0, 1.0);
-  float size = 2.0*r*s*uPoint;
-  float drawn = max(size, 1.3);
-  gl_PointSize = drawn*uPR;
-  vSize = drawn*uPR;
+  vec2 rg = ring(px, uRingK*uRingW);
+  grow *= rg.x;
+  ${OUTPUT}
   // Layers: each particle fades in/out at its own random moment while
   // uReveal runs 0 → 1, so the shape appears in random order.
   float seed = fract(aRand.y * 7.31 + aRand.w * 3.17) * 0.75;
@@ -201,73 +284,11 @@ void main(){
 }`
 
 const TRAVEL_VERTEX = `
-attribute vec4 aHeroA, aHeroB, aResA, aResB, aSegA, aSegB, aRand;
-uniform float uTime, uDelay, uHeroBlend, uResBlend, uSeg, uFromKind, uToKind, uSwirl, uBreath, uDrift;
-uniform float uMouseR, uMouseF, uChaos, uPR, uPoint, uVel, uRiver, uRiverT;
-uniform float uBandC[37]; uniform float uBandW[37];
-uniform vec4 uFromAnc, uToAnc; uniform vec2 uMot, uHeroC, uRes, uMouse, uMouseSlow;
-varying float vAlpha, vSize;
-${NOISE}
-float ease(float t){ return t*t*t*(t*(t*6.0-15.0)+10.0); }
-vec2 rot(vec2 v, float a){ float c=cos(a), s=sin(a); return vec2(c*v.x-s*v.y, s*v.x+c*v.y); }
-vec2 curl(vec3 p){ float e=0.12;
-  float a=snoise(p+vec3(0.0,e,0.0))-snoise(p-vec3(0.0,e,0.0));
-  float b=snoise(p+vec3(e,0.0,0.0))-snoise(p-vec3(e,0.0,0.0));
-  return vec2(a,-b)/(2.0*e); }
-void unpack(vec4 v, out vec2 p, out float r, out float o){ p=v.xy; r=floor(v.z)/100.0; o=fract(v.z); }
-void blendPair(vec4 A, vec4 B, float blend, out vec2 p, out float r, out float o, out float e){
-  vec2 pa,pb; float ra,rb,oa,ob; unpack(A,pa,ra,oa); unpack(B,pb,rb,ob);
-  float t = ease(clamp((blend - aRand.z*uDelay)/(1.0-uDelay),0.0,1.0));
-  vec2 d = pb-pa;
-  p = mix(pa,pb,t) + vec2(-d.y,d.x)*sin(3.14159*t)*(aRand.w-0.5)*0.35;
-  r = mix(ra,rb,t); o = mix(oa,ob,t); e = mix(A.w,B.w,t);
-}
-vec2 bandAt(float x){
-  float f = clamp((x + 740.0)/40.0 - 0.5, 0.0, 35.999);
-  float i = floor(f), t = f - i;
-  float c0 = 0.0, c1 = 0.0, w0 = 1.0, w1 = 1.0;
-  for (int k = 0; k < 37; k++) {
-    if (float(k) == i) { c0 = uBandC[k]; w0 = uBandW[k]; }
-    if (float(k) == i + 1.0) { c1 = uBandC[k]; w1 = uBandW[k]; }
-  }
-  return vec2(mix(c0, c1, t), mix(w0, w1, t));
-}
-void state(float kind, vec4 seg, vec4 anc, out vec2 px, out float r, out float o, out float m){
-  vec2 p; float e;
-  if (kind < 0.5) {
-    blendPair(aHeroA, aHeroB, uHeroBlend, p, r, o, e);
-    m = mix(0.1, 1.0, smoothstep(0.25, 0.8, e));
-    vec2 q = p - uHeroC; float rr = length(q)/500.0;
-    float a = uSwirl*(sin(uTime*0.11 + aRand.y*6.2831)*0.05 + snoise(vec3(p*0.003, uTime*0.05))*0.04)*(0.3+rr)*m;
-    p = rot(q, a) + uHeroC;
-  } else if (kind < 1.5) {
-    blendPair(aResA, aResB, uResBlend, p, r, o, e);
-    m = 0.12;
-  } else {
-    unpack(seg, p, r, o); m = 1.0;
-    if (abs(anc.w) > 0.5 && abs(anc.w) < 1.5) {
-      vec2 b0 = bandAt(p.x);
-      float across = (p.y - b0.x) / b0.y;
-      float v = uRiver * (0.55 + 0.9*aRand.x) * (1.15 - 0.35*abs(across));
-      float xn = mod(p.x + sign(anc.w)*uRiverT*v + 740.0, 1480.0) - 740.0;
-      vec2 b1 = bandAt(xn);
-      p = vec2(xn, b1.x + across*b1.y);
-      o *= smoothstep(740.0, 700.0, abs(xn));
-      m = 0.6;
-    } else if (anc.w > 1.5) {
-      vec2 C = vec2(350.0, 266.0);
-      vec2 q = p - C; float rr = max(length(q), 40.0);
-      float th = atan(q.y, q.x); if (th < 1.0) th += 6.28318;
-      float v = uRiver * 0.9 * (0.55 + 0.9*aRand.x) / rr;
-      float tn = 2.95 + mod(th - 2.95 + uRiverT*v, 3.45);
-      p = C + rr*vec2(cos(tn), sin(tn));
-      o *= smoothstep(2.95, 3.3, tn) * smoothstep(6.40, 6.05, tn);
-      o *= smoothstep(680.0, 630.0, abs(p.x)) * smoothstep(266.0, 236.0, abs(p.y));
-      m = 0.5;
-    }
-  }
-  px = anc.xy + p*anc.z;
-}
+attribute vec4 aSegA, aSegB;
+uniform float uSeg, uFromKind, uToKind;
+uniform vec4 uFromAnc, uToAnc; uniform vec2 uMot, uRingW;
+${UNIFORMS}
+${COMMON}
 void main(){
   vec2 fp, tp; float fr, tr, fo, to, fm, tm;
   state(uFromKind, aSegA, uFromAnc, fp, fr, fo, fm);
@@ -280,25 +301,11 @@ void main(){
   float r = mix(fr, tr, ts), o = mix(fo, to, ts);
   float s = mix(uFromAnc.z, uToAnc.z, ts);
   float amp = mix(fm*uMot.x, tm*uMot.y, ts) * s;
-  px += curl(vec3(px*0.0018, uTime*0.09)) * uBreath * (0.55+0.45*aRand.y) * amp;
-  px += curl(vec3(px*0.006+17.0, uTime*0.16)) * uBreath * 0.35 * aRand.w * amp;
-  float sp = 0.25 + aRand.x*0.6;
-  px += vec2(cos(uTime*sp + aRand.w*6.2831), sin(uTime*sp*1.31 + aRand.z*6.2831)) * uDrift * (0.3+aRand.y) * amp;
+  float grow = idleMotion(px, amp);
   px.y += clamp(uVel*0.035, -60.0, 60.0) * (0.15 + aRand.x);
-  vec2 mp = mix(uMouse, uMouseSlow, aRand.z*uChaos);
-  vec2 dm = px - mp; float dist = length(dm); vec2 md = dm/max(dist,0.001);
-  float edge = 1.0 + uChaos*0.25*snoise(vec3(md*1.2, uTime*0.15));
-  float rad = uMouseR * edge * mix(1.0, 0.75+aRand.y*0.5, uChaos);
-  float q = dist/rad;
-  float fall = exp(-q*q*2.5);
-  float str = uMouseF * mix(1.0, 0.6+0.8*aRand.x, uChaos);
-  px += (md + vec2(-md.y,md.x)*(aRand.w-0.5)*0.8*uChaos) * fall * str;
-  vec2 clip = px/uRes*2.0 - 1.0; clip.y = -clip.y;
-  gl_Position = vec4(clip, 0.0, 1.0);
-  float size = 2.0*r*s*uPoint;
-  float drawn = max(size, 1.3);
-  gl_PointSize = drawn*uPR;
-  vSize = drawn*uPR;
+  vec2 rg = ring(px, uRingK*mix(uRingW.x, uRingW.y, ts));
+  grow *= rg.x;
+  ${OUTPUT}
   vAlpha = o * min(1.0, (size*size)/(1.69));
 }`
 
@@ -308,7 +315,7 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-uniform vec3 uColor; varying float vAlpha, vSize;
+varying float vAlpha, vSize; varying vec3 vColor;
 uniform vec4 uClip; uniform float uClipR, uPR; uniform vec2 uRes;
 void main(){
   // Clip to a rounded rect in CSS px (Team card: particles stay inside it).
@@ -318,7 +325,7 @@ void main(){
   float d = length(gl_PointCoord-0.5);
   float a = clamp((0.5-d)*vSize + 0.5, 0.0, 1.0);
   if (a <= 0.0 || vAlpha < 0.004) discard;
-  gl_FragColor = vec4(uColor, a*vAlpha);
+  gl_FragColor = vec4(vColor, a*vAlpha);
 }`
 
 // ── helpers ──────────────────────────────────────────────────────────
@@ -619,16 +626,18 @@ export default async function (elements) {
     uResBlend: { value: 1 },
     uSwirl: { value: P.swirl },
     uBreath: { value: P.breath },
-    uDrift: { value: P.drift },
-    uMouse: { value: new Vector2() },
-    uMouseSlow: { value: new Vector2() },
-    uMouseR: { value: P.mouseRadius },
-    uMouseF: { value: 0 },
-    uChaos: { value: P.mouseChaos },
+    uWave: { value: P.wave },
+    uRing: { value: new Vector2() },
+    uRingR: { value: 150 },
+    uRingK: { value: 0 },
+    uRush: { value: 0 },
     uRes: { value: new Vector2(1, 1) },
     uPR: { value: 1 },
     uPoint: { value: 1 },
-    uColor: { value: new Color(P.color) },
+    uC1: { value: new Color(P.colors[0]) },
+    uC2: { value: new Color(P.colors[1]) },
+    uC3: { value: new Color(P.colors[2]) },
+    uCRing: { value: new Color(P.ringColor) },
     uRiver: { value: P.river },
     uRiverT: { value: 0 },
     uBandC: { value: BAND_C },
@@ -661,6 +670,7 @@ export default async function (elements) {
     uFromAnc: { value: new Vector4(0, 0, 1, 0) },
     uToAnc: { value: new Vector4(0, 0, 1, 0) },
     uMot: { value: new Vector2(1, 1) },
+    uRingW: { value: new Vector2(1, 1) },
     uVel: pageVel,
     uClip: { value: new Vector4(...NO_CLIP) },
     uClipR: { value: 0 },
@@ -690,7 +700,7 @@ export default async function (elements) {
   scene.add(travelPoints)
 
   // ── 2. layers: independent shapes after research ──────────────────
-  const makeLayer = (type, seg) => {
+  const makeLayer = (type, seg, rush) => {
     const geo = new BufferGeometry()
     geo.setAttribute('position', position)
     geo.setAttribute('aRand', randAttr)
@@ -705,7 +715,11 @@ export default async function (elements) {
       uMot: { value: MOT[type] },
       uAnc: { value: new Vector4(0, 0, 1, 0) },
       uOpacity: { value: 1 },
-      uMouseK: { value: type === 'research' ? 0 : 1 },
+      // No cursor ring on layers (rivers, team, arc).
+      uRingW: { value: 0 },
+      // The rush river runs on its own clock (gusts), see frame().
+      uRush: { value: rush ? 1 : 0 },
+      uRiverT: rush ? { value: 0 } : shared.uRiverT,
       // Shapes stay locked to their element (no scroll drag).
       uVel: noVel,
       // Random-order reveal, driven per frame (0 = hidden, 1 = formed).
@@ -729,9 +743,11 @@ export default async function (elements) {
     return { geo, uniforms, points, opacity: 0 }
   }
 
+  // The first river after research is the "rush" one (25 nov feedback).
+  const rushKey = layerKeys.find((k) => k.type === 'band')
   layerKeys.forEach((k) => {
     const seg = ['band', 'team', 'arc'].includes(k.type) ? k.type : 'off'
-    k.layer = makeLayer(k.type, seg)
+    k.layer = makeLayer(k.type, seg, k === rushKey)
   })
   const heroGeos = [
     travelGeo,
@@ -860,15 +876,13 @@ export default async function (elements) {
   window.addEventListener('research:change', (e) => resGo(e.detail.index))
 
   // ── input ────────────────────────────────────────────────────────
-  const mouse = { x: 0, y: 0, sx: 0, sy: 0, tx: 0, ty: 0, s: 0, ts: 0 }
+  // Pointer for the cursor ring. s eases 0 → 1 while a mouse is over the page.
+  const mouse = { tx: 0, ty: 0, s: 0, ts: 0 }
+  const ringPos = { x: window.innerWidth / 2, y: window.innerHeight / 2 }
   window.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'touch') return
     mouse.tx = e.clientX
     mouse.ty = e.clientY
-    if (mouse.s < 0.01) {
-      mouse.x = mouse.sx = mouse.tx
-      mouse.y = mouse.sy = mouse.ty
-    }
     mouse.ts = 1
   })
   document.documentElement.addEventListener(
@@ -888,6 +902,7 @@ export default async function (elements) {
   let lastY = window.scrollY
   let vel = 0
   const river = { t: 0 }
+  const rush = { t: 0 }
   const travelRiver = { t: 0, boost: 1 }
   let last = performance.now()
   let time = 0
@@ -924,6 +939,7 @@ export default async function (elements) {
       TU.uFromAnc.value.set(...anchor(ka))
       TU.uToAnc.value.set(...anchor(kb))
       TU.uMot.value.set(MOT[ka.type], MOT[kb.type])
+      TU.uRingW.value.set(RING[ka.type], RING[kb.type])
       TU.uSeg.value = seg
     }
 
@@ -1004,6 +1020,12 @@ export default async function (elements) {
     // original scroll boost.
     if (!reduced) river.t += dt
     shared.uRiverT.value = river.t
+    if (rushKey && !reduced) {
+      // Gusts: every ~11s the rush river surges, then settles.
+      const gust = Math.pow(Math.max(0, Math.sin(time * 0.55)), 6)
+      rush.t += dt * P.rush * (1 + 1.4 * gust)
+      rushKey.layer.uniforms.uRiverT.value = rush.t
+    }
     const target = 1 + Math.min(Math.abs(vel) / 450, 1) * P.riverBoost
     travelRiver.boost +=
       (target - travelRiver.boost) *
@@ -1011,16 +1033,23 @@ export default async function (elements) {
     if (!reduced) travelRiver.t += dt * travelRiver.boost
     travelRiverT.value = travelRiver.t
 
-    const k = 1 - Math.exp(-dt * 3.2)
-    const ks = 1 - Math.exp(-dt * 0.9)
-    mouse.x += (mouse.tx - mouse.x) * k
-    mouse.y += (mouse.ty - mouse.y) * k
-    mouse.sx += (mouse.tx - mouse.sx) * ks
-    mouse.sy += (mouse.ty - mouse.sy) * ks
+    // Cursor ring: follows the pointer with lag; without a pointer (touch,
+    // pointer outside) it wanders slowly around the middle of the screen.
     mouse.s += (mouse.ts - mouse.s) * (1 - Math.exp(-dt * 1.4))
-    shared.uMouse.value.set(mouse.x, mouse.y)
-    shared.uMouseSlow.value.set(mouse.sx, mouse.sy)
-    shared.uMouseF.value = reduced ? 0 : P.mouseForce * mouse.s
+    const vw = window.innerWidth
+    const wx =
+      vw / 2 +
+      Math.sin(time * 0.23) * vw * 0.16 +
+      Math.sin(time * 0.11 + 1.7) * vw * 0.06
+    const wy = vh * 0.45 + Math.cos(time * 0.19) * vh * 0.14
+    const tx = wx + (mouse.tx - wx) * mouse.s
+    const ty = wy + (mouse.ty - wy) * mouse.s
+    const kr = 1 - Math.exp(-dt * P.ringLag)
+    ringPos.x += (tx - ringPos.x) * kr
+    ringPos.y += (ty - ringPos.y) * kr
+    shared.uRing.value.set(ringPos.x, ringPos.y)
+    shared.uRingR.value = Math.min(190, Math.max(110, Math.min(vw, vh) * 0.16))
+    shared.uRingK.value = reduced ? 0 : P.ringIdle + (1 - P.ringIdle) * mouse.s
 
     shared.uTime.value = time
     renderer.render(scene, camera)

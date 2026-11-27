@@ -17,6 +17,17 @@ One fixed WebGL canvas (Three.js) behind the page, in two parts:
    - Team: the river bend is clipped in the fragment shader to the `.home-card` that contains the anchor (rounded rect via `uClip` + `uClipR`, CSS px), so it reads as `overflow: hidden`. The avatars (`.team_bubble`) float gently via `cards.css`.
    - There is no background dust layer: Figma only has particles in the hero, research graphic, rivers and the Team card.
 
+## Motion (after Google Antigravity, 27 nov)
+
+Both vertex shaders share one GLSL block (`COMMON`: helpers, `state()`, `idleMotion()`, `ring()`, `palette()`), so the traveler and the layers move the same way.
+
+- **Idle**: curl noise at two scales + a slow sine ripple (`P.wave` px) + a size twinkle from noise.
+- **Color**: dots stay round (Figma) but each one takes a blue from a slow noise field across three Figma-derived blues (`P.colors`: light, mid, lavender), lighter than the old single `#7ea0f0` (Caro: the dark tone hurt the hero title).
+- **Cursor ring** (replaces the mouse repulsion): an invisible ring (`uRing`, radius `uRingR` = 16% of the short viewport side, 110–190px) follows the pointer with lag (`P.ringLag`); with no pointer it wanders around the middle of the screen at `P.ringIdle` strength. Particles near its radius gather onto it, swirl slightly, grow and tint toward `P.ringColor`; particles inside grow a touch. Weight per state in `RING`: hero and research 1, everything else 0, so rivers, Team and the arc have no cursor interaction (Pastel #17).
+- **Rivers** (`flow`): particles stream along the Figma band while the band rolls like a travelling wave in the flow direction (`riverWave`: two sine harmonics on the centre line, width breathing). Lane speeds are close (0.8–1.2×), so the flow reads even.
+- **Rush**: the first river after research runs on its own clock, `P.rush` (1.9×) faster with a gust every ~11s and more spread between lanes (`uRush`). Direction still comes from `data-dir` on the Flow Divider (Pastel #11/#12: that river should go right → left, `-1`; the next one left → right, `1`).
+- **Team bend**: same wave idea on the arc (radius ripples along the bend).
+
 ## Other pages
 
 - Research (`/research`): its own `.particle-field` host and an `arc` anchor (`.particle-anchor[data-particles-state="arc"]`, absolute at the top of `.page-wrapper`, 53.3rem tall). The arc is the Figma "Masked Hero asset" (secondary hero tier, still a placeholder per the designer): 1,875 dots from the Union vector, stored in `particles.json` → `arc` (`n`, `w` 991, `h` 853, `b`) in frame px. It is always a layer (never part of the traveler): right-aligned, scale `min(1.25, vw/1440)` (×1.6 on mobile), clipped to its 991×853 frame via `uClip`, fades in like the other layers and breathes gently (`MOT` 0.6). The union lost per-dot opacity, so opacity is derived from dot size. To swap the final asset: re-export the node as SVG and rebuild the `arc` entry (circle subpaths → x, y, r, op).
@@ -29,4 +40,4 @@ Reduced motion: static shapes, no loop. No WebGL / software GPU: no canvas. DPR 
 
 ## Lifecycle
 
-No hooks returned; listens to `resize`, `pointermove`, `visibilitychange` and `research:change` itself.
+No hooks returned; listens to `resize`, `pointermove` (cursor ring), `visibilitychange` and `research:change` itself.
