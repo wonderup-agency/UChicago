@@ -19,8 +19,9 @@
 //   dust/off  → traveler: dust/off states; layers: ignored
 // Motion (after Google Antigravity): soft multi-scale noise + sine ripple,
 // sizes twinkle, colors drift between three Figma blues. Cursor:
-// in the hero the particles lean toward the pointer (gravity, hero lab,
-// 27 nov); in research the pointer drops soft ripples that travel outward.
+// in the hero the pointer leaves a wake, like a hand through water (the
+// particles follow the stroke, then waves spread from the path and fade);
+// in research the pointer drops soft ripples that travel outward.
 // Rivers and Team have no cursor interaction.
 // Reduced motion: static shapes, no loop. No WebGL / software GPU: no canvas.
 // --------------------------------------------------
@@ -65,14 +66,23 @@ const P = {
   rippleAmp: 10,
   rippleRadius: 162,
   rippleRise: 0.24,
-  // Cursor gravity (hero only, "Gravedad" in the hero lab, 27 nov): particles
-  // within ~gravRadius px lean toward the cursor with a slight swirl, up to
-  // ~gravAmp px, as the lab's spring settles. The pull point trails the
-  // cursor (gravFollow 1/s) and fades in/out with gravFade 1/s.
-  gravRadius: 200,
-  gravAmp: 14,
-  gravFollow: 6,
-  gravFade: 3,
+  // Cursor wake (hero only, 27 nov: "like a hand through water"). The
+  // pointer path drops a point every wakeStep px (at most one per wakeGap s,
+  // WAKE_N alive). Around each point the particles are carried along the
+  // stroke (wakeDrag px per point, ~10px summed, within wakeRadius px, peaking wakeRise s
+  // later, then settling), and a short train of ring waves (wakeAmp px,
+  // wakeLen px apart, wakeSpeed px/s) spreads from it and fades over
+  // wakeLife s. Slow strokes make smaller waves (strength from speed).
+  wakeStep: 30,
+  wakeGap: 0.07,
+  wakeLife: 2.4,
+  wakeRise: 0.26,
+  wakeDrag: 5.5,
+  wakeRadius: 85,
+  wakeAmp: 4.2,
+  wakeLen: 115,
+  wakeSpeed: 165,
+  wakeFall: 300,
   scrollDrag: 1,
   river: 16,
   riverBoost: 2.5,
@@ -93,8 +103,9 @@ const RIPPLE = {
   arc: 0,
   off: 0,
 }
-// Cursor gravity weight per state: the hero only (27 nov).
-const GRAVITY = {
+// Cursor wake weight per state: the hero only (27 nov).
+const WAKE_N = 24
+const WAKE = {
   hero: 1,
   research: 0,
   band: 0,
@@ -257,16 +268,29 @@ void ripples(inout vec2 px, float k){
     px += dir * tau*exp(1.0 - tau) * exp(-d/uRipR) * uRipA * k;
   }
 }
-// Cursor gravity: uGrav = (x, y, strength 0..1). Particles near the pull
-// point lean toward it with a slight swirl; the falloff is a gaussian of
-// radius uGravR. This is the resting offset of the hero lab's spring
-// (force / stiffness), so it reads the same without per-particle state.
-void gravity(inout vec2 px, float k){
-  if (k <= 0.001 || uGrav.z <= 0.001) return;
-  vec2 dv = px - uGrav.xy; float d = length(dv); vec2 u = dv/max(d, 0.001);
-  float q = d/uGravR; float fall = exp(-q*q*2.5);
-  vec2 f = vec2(-u.x*0.8 - u.y*0.5, -u.y*0.8 + u.x*0.5);
-  px += f * fall * uGravA * uGrav.z * k;
+// Cursor wake: uWake[i] = (x, y, age s, strength), age < 0 = unused;
+// uWakeV[i] = unit direction of the stroke there. Two parts per point:
+// the water follows the hand (a gaussian patch pushed along the stroke that
+// rises and settles, tau·e^(1-tau)), and a damped ring train leaves the path
+// (zero at the front and at the centre, so nothing pops). Summed over the
+// path the patches read as one smooth stroke and the rings as its wake.
+void wake(inout vec2 px, float k){
+  if (k <= 0.001) return;
+  vec2 acc = vec2(0.0);
+  for (int i = 0; i < ${WAKE_N}; i++) {
+    vec4 w = uWake[i];
+    if (w.z < 0.0) continue;
+    vec2 dv = px - w.xy; float d = length(dv); vec2 dir = dv/max(d, 0.001);
+    float q = d/uWakeR; float tau = w.z/uWakeRise;
+    acc += uWakeV[i] * exp(-q*q) * tau*exp(1.0 - tau) * uWakeDrag * w.w;
+    float ph = (d - uWakeSpeed*w.z)/uWakeLen;
+    if (ph < 0.0) {
+      float life = 1.0 - smoothstep(uWakeLife*0.35, uWakeLife, w.z);
+      acc += dir * sin(6.2832*ph) * exp(ph) * exp(-d/uWakeFall)
+        * min(d/40.0, 1.0) * life * uWakeAmp * w.w;
+    }
+  }
+  px += acc * k;
 }
 vec3 palette(vec2 px){
   float c = snoise(vec3(px*0.0016 + 7.3, uTime*0.07))*0.5 + 0.5;
@@ -280,7 +304,9 @@ attribute vec4 aHeroA, aHeroB, aResA, aResB, aRand;
 uniform float uTime, uDelay, uHeroBlend, uResBlend, uSwirl, uBreath, uWave;
 uniform float uPR, uPoint, uVel, uRiver, uRiverT, uRush;
 uniform float uRipA, uRipR, uRipLife, uRipSpeed, uRipRise; uniform vec3 uRip[6];
-uniform vec3 uGrav; uniform float uGravR, uGravA;
+uniform vec4 uWake[${WAKE_N}]; uniform vec2 uWakeV[${WAKE_N}];
+uniform float uWakeR, uWakeRise, uWakeDrag, uWakeAmp, uWakeLen, uWakeSpeed;
+uniform float uWakeFall, uWakeLife;
 uniform float uBandC[37]; uniform float uBandW[37];
 uniform vec2 uHeroC, uRes;
 uniform vec3 uC1, uC2, uC3;
@@ -323,7 +349,7 @@ void main(){
 const TRAVEL_VERTEX = `
 attribute vec4 aSegA, aSegB;
 uniform float uSeg, uFromKind, uToKind;
-uniform vec4 uFromAnc, uToAnc; uniform vec2 uMot, uRipW, uGravW;
+uniform vec4 uFromAnc, uToAnc; uniform vec2 uMot, uRipW; uniform float uWakeW;
 ${UNIFORMS}
 ${COMMON}
 void main(){
@@ -341,7 +367,7 @@ void main(){
   float grow = idleMotion(px, amp);
   px.y += clamp(uVel*0.035, -60.0, 60.0) * (0.15 + aRand.x);
   ripples(px, mix(uRipW.x, uRipW.y, ts));
-  gravity(px, mix(uGravW.x, uGravW.y, ts));
+  wake(px, uWakeW);
   ${OUTPUT}
   vAlpha = o * min(1.0, (size*size)/(1.69));
 }`
@@ -670,9 +696,16 @@ export default async function (elements) {
     uRipLife: { value: P.rippleLife },
     uRipSpeed: { value: P.rippleSpeed },
     uRipRise: { value: P.rippleRise },
-    uGrav: { value: new Vector3(0, 0, 0) },
-    uGravR: { value: P.gravRadius },
-    uGravA: { value: P.gravAmp },
+    uWake: { value: [...Array(WAKE_N)].map(() => new Vector4(0, 0, -1, 0)) },
+    uWakeV: { value: [...Array(WAKE_N)].map(() => new Vector2()) },
+    uWakeR: { value: P.wakeRadius },
+    uWakeRise: { value: P.wakeRise },
+    uWakeDrag: { value: P.wakeDrag },
+    uWakeAmp: { value: P.wakeAmp },
+    uWakeLen: { value: P.wakeLen },
+    uWakeSpeed: { value: P.wakeSpeed },
+    uWakeFall: { value: P.wakeFall },
+    uWakeLife: { value: P.wakeLife },
     uRush: { value: 0 },
     uRes: { value: new Vector2(1, 1) },
     uPR: { value: 1 },
@@ -713,7 +746,7 @@ export default async function (elements) {
     uToAnc: { value: new Vector4(0, 0, 1, 0) },
     uMot: { value: new Vector2(1, 1) },
     uRipW: { value: new Vector2(1, 1) },
-    uGravW: { value: new Vector2(1, 1) },
+    uWakeW: { value: 0 },
     uVel: pageVel,
     uClip: { value: new Vector4(...NO_CLIP) },
     uClipR: { value: 0 },
@@ -922,7 +955,8 @@ export default async function (elements) {
   // Pointer for the cursor ripples: travel accumulates the distance moved;
   // every P.rippleStep px a new ripple is dropped at the pointer.
   const mouse = { x: 0, y: 0, travel: 0, seen: false }
-  const grav = { x: 0, y: 0, on: 0, placed: false }
+  // Wake: the points dropped along the pointer path (see P.wake*).
+  const wake = { pts: [], x: 0, y: 0, vx: 0, vy: 0, since: 9, has: false }
   const rips = []
   window.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'touch') return
@@ -987,7 +1021,7 @@ export default async function (elements) {
       TU.uToAnc.value.set(...anchor(kb))
       TU.uMot.value.set(MOT[ka.type], MOT[kb.type])
       TU.uRipW.value.set(RIPPLE[ka.type], RIPPLE[kb.type])
-      TU.uGravW.value.set(GRAVITY[ka.type], GRAVITY[kb.type])
+      TU.uWakeW.value = WAKE[ka.type] * (1 - seg) + WAKE[kb.type] * seg
       TU.uSeg.value = seg
     }
 
@@ -1096,19 +1130,51 @@ export default async function (elements) {
       else v.set(0, 0, -1)
     })
 
-    // Cursor gravity: the pull point trails the pointer and fades in/out.
+    // Cursor wake: follow the pointer with a smoothed velocity, drop a point
+    // every P.wakeStep px of path, age them, hand them to the shaders.
     if (!reduced) {
-      if (mouse.seen && !grav.placed) {
-        grav.x = mouse.x
-        grav.y = mouse.y
-        grav.placed = true
+      wake.since += dt
+      if (mouse.seen && wake.has && dt > 0) {
+        const kv = 1 - Math.exp(-dt * 14)
+        wake.vx += ((mouse.x - wake.x) / dt - wake.vx) * kv
+        wake.vy += ((mouse.y - wake.y) / dt - wake.vy) * kv
+      } else {
+        wake.vx = wake.vy = 0
       }
-      const kf = 1 - Math.exp(-dt * P.gravFollow)
-      grav.x += (mouse.x - grav.x) * kf
-      grav.y += (mouse.y - grav.y) * kf
-      grav.on +=
-        ((mouse.seen ? 1 : 0) - grav.on) * (1 - Math.exp(-dt * P.gravFade))
-      shared.uGrav.value.set(grav.x, grav.y, grav.on)
+      wake.x = mouse.x
+      wake.y = mouse.y
+      wake.has = mouse.seen
+      const speed = Math.hypot(wake.vx, wake.vy)
+      const lastPt = wake.pts[wake.pts.length - 1]
+      const moved = lastPt
+        ? Math.hypot(mouse.x - lastPt.x, mouse.y - lastPt.y)
+        : Infinity
+      if (
+        mouse.seen &&
+        speed > 30 &&
+        moved >= P.wakeStep &&
+        wake.since >= P.wakeGap
+      ) {
+        wake.pts.push({
+          x: mouse.x,
+          y: mouse.y,
+          t: 0,
+          dx: wake.vx / speed,
+          dy: wake.vy / speed,
+          s: Math.min(1, Math.max(0.35, speed / 700)),
+        })
+        wake.since = 0
+        if (wake.pts.length > WAKE_N) wake.pts.shift()
+      }
+      wake.pts.forEach((w) => (w.t += dt))
+      while (wake.pts.length && wake.pts[0].t > P.wakeLife) wake.pts.shift()
+      for (let i = 0; i < WAKE_N; i++) {
+        const w = wake.pts[i]
+        if (w) {
+          shared.uWake.value[i].set(w.x, w.y, w.t, w.s)
+          shared.uWakeV.value[i].set(w.dx, w.dy)
+        } else shared.uWake.value[i].set(0, 0, -1, 0)
+      }
     }
 
     shared.uTime.value = time

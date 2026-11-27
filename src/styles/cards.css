@@ -75,16 +75,28 @@
   margin-block: -1.875rem;
 }
 
-/* The open link adds ~3.56rem (57px) to the card. A matching negative
-   margin, half on each side, keeps its footprint: it grows half up and half
-   down and nothing around it moves. */
-.home-card.cc-country {
-  transition: margin 450ms cubic-bezier(0.22, 1, 0.36, 1);
+/* The open link adds 3.5rem (56px) to the card. A matching negative margin,
+   half on each side, keeps its footprint, and because the row centers the
+   cards it grows half up and half down while nothing around it moves.
+   The margin is never animated: it applies at once on hover and is released
+   only after the link has closed (delay = the link's 450ms). Releasing it
+   earlier made the row taller for a moment, so every card jumped down and
+   came back up. `.reports_row` in the selector beats the Webflow transition
+   on the card, which is repeated here so the card colors still ease. */
+.reports_row .home-card.cc-country {
+  transition:
+    background-color 400ms ease,
+    border-color 400ms ease,
+    margin 0s 450ms;
 }
 
-.home-card.cc-country:hover,
-.home-card.cc-country:focus-within {
-  margin-block: -1.78rem;
+.reports_row .home-card.cc-country:hover,
+.reports_row .home-card.cc-country:focus-within {
+  margin-block: -1.75rem;
+  transition:
+    background-color 400ms ease,
+    border-color 400ms ease,
+    margin 0s;
 }
 
 .home-card.cc-country:hover .report-card_cta,
@@ -95,7 +107,7 @@
 }
 
 @media (hover: none) {
-  .home-card.cc-country:focus-within {
+  .reports_row .home-card.cc-country:focus-within {
     margin-block: 0;
   }
 

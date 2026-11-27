@@ -44,6 +44,8 @@ export default [
   {
     selector: "[data-component='particle-field']",
     importFn: () => import('./components/particle-field.js'),
+    // Above the fold: fetch its data while the chunk downloads.
+    preload: ['particles.json'],
   },
   {
     selector: "[data-component='research-tabs']",

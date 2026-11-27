@@ -1,4 +1,5 @@
 import components from './components.js'
+import { loadJson } from './utils/motion.js'
 
 function getComponentName(selector) {
   const match = selector.match(/data-component=['"](.*?)['"]/)
@@ -91,6 +92,14 @@ window.addEventListener(
 
 // ── Init ─────────────────────────────────────────────────────────────
 function init() {
+  // Warm-up: start downloading the chunk (and any `preload` data) of every
+  // component on the page right away, in parallel with global.js. Components
+  // still run after global, in loadComponent(); errors are reported there.
+  components.forEach(({ selector, importFn, preload = [] }) => {
+    if (!document.querySelector(selector)) return
+    importFn().catch(() => {})
+    preload.forEach((file) => loadJson(file).catch(() => {}))
+  })
   ;(async () => {
     try {
       const module = await import('./components/global.js')

@@ -8,10 +8,27 @@ export const reducedMotion = () =>
 export const dataUrl = (file) =>
   new window.URL(`./data/${file}`, import.meta.url).href
 
-export async function loadJson(file) {
-  const res = await fetch(dataUrl(file))
-  if (!res.ok) throw new Error(`Failed to load ${file} (${res.status})`)
-  return res.json()
+// Each file is fetched once: main.js starts the download of a component's
+// `preload` files while its chunk is still loading, and the component then
+// gets the same promise. A failed request is forgotten so it can be retried.
+const jsonCache = new Map()
+
+export function loadJson(file) {
+  if (!jsonCache.has(file)) {
+    jsonCache.set(
+      file,
+      fetch(dataUrl(file))
+        .then((res) => {
+          if (!res.ok) throw new Error(`Failed to load ${file} (${res.status})`)
+          return res.json()
+        })
+        .catch((error) => {
+          jsonCache.delete(file)
+          throw error
+        })
+    )
+  }
+  return jsonCache.get(file)
 }
 
 export const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3)

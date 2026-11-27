@@ -50,7 +50,7 @@ export default function (elements) {
 
 ## Component Registration
 
-Components are registered in `src/components.js` as an array of `{ selector, importFn }` objects. The `create-component` script manages this automatically. Manual edits follow the same pattern:
+Components are registered in `src/components.js` as an array of `{ selector, importFn }` objects. The `create-component` script manages this automatically. Manual edits follow the same pattern (add `preload: ['file.json']` only to an above-the-fold component that needs a data file at once):
 
 ```js
 {
