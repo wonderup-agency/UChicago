@@ -13,7 +13,11 @@
 // - .survey_step (the first non-"done" step is used)
 // - .survey_options .button (optional data-value; else the label is slugged)
 // - [data-survey-bar] / [data-survey-count]: hidden here
+// On the wide home card (.home-card.cc-survey) it also draws the Figma dot
+// cloud behind the question panel (src/data/survey-dots.json: 783x403 frame,
+// [x, y, r, opacity], from Figma Survey 11582:41041) into .survey_dots.
 // --------------------------------------------------
+import { loadJson } from '../utils/motion.js'
 import '../styles/survey.css'
 
 const slug = (s) =>
@@ -23,8 +27,34 @@ const slug = (s) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/(^-|-$)/g, '')
 
+const SVG_NS = 'http://www.w3.org/2000/svg'
+
+async function drawDots(card) {
+  let data
+  try {
+    data = await loadJson('survey-dots.json')
+  } catch (error) {
+    console.warn('[survey] dots failed to load', error)
+    return
+  }
+  const svg = document.createElementNS(SVG_NS, 'svg')
+  svg.setAttribute('class', 'survey_dots')
+  svg.setAttribute('viewBox', `0 0 ${data.w} ${data.h}`)
+  svg.setAttribute('aria-hidden', 'true')
+  svg.setAttribute('focusable', 'false')
+  svg.innerHTML = data.d
+    .map(
+      ([x, y, r, a]) =>
+        `<circle cx="${x}" cy="${y}" r="${r}" fill-opacity="${a}"/>`
+    )
+    .join('')
+  card.prepend(svg)
+}
+
 export default function (elements) {
   elements.forEach((root) => {
+    if (root.matches('.home-card.cc-survey')) drawDots(root)
+
     const steps = [...root.querySelectorAll('.survey_step')]
     const first = steps.find((s) => s.dataset.surveyStep !== 'done')
     if (!first) return

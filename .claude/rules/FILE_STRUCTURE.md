@@ -7,7 +7,7 @@
 │   ├── config.js                  Shared project config (API keys, endpoints, flags)
 │   ├── components/
 │   │   └── global.js              Runs on every page before components load (imports global styles)
-│   ├── data/                      JSON fetched at runtime (emitted to dist/data/): ecosystem-map, particles, atlas (lab data, built by atlas-build), atlas-world (110m TopoJSON)
+│   ├── data/                      JSON fetched at runtime (emitted to dist/data/): ecosystem-map (Figma map geometry), survey-dots (Benchmark dot cloud), particles, atlas (lab data, built by atlas-build), atlas-world (110m TopoJSON)
 │   ├── styles/
 │   │   ├── buttons.css            Button extras Webflow can't do: arrow nudge, link underline, disabled, cc-round
 │   │   ├── card-slider.css        Data spotlight row: scroll-snap, chevron size

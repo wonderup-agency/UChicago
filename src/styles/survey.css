@@ -17,6 +17,25 @@
     transform 280ms ease;
 }
 
+/* Figma dot cloud behind the question panel (drawn by survey.js): the
+   783x403 frame sits at left 577px / top 3px of the 1360px card, under the
+   panel, fading out on its left edge. Hidden once the card stacks. */
+.survey_dots {
+  position: absolute;
+  top: 3px;
+  left: 42.43%;
+  width: 57.57%;
+  height: auto;
+  fill: var(--_color---map--particle);
+  pointer-events: none;
+}
+
+@media (max-width: 991px) {
+  .survey_dots {
+    display: none;
+  }
+}
+
 /* Options as radio rows (Figma Survey 11582:41039 + Radio 11582:4746):
    370px rows, 12px radius, label left, 18px radio right. Selected / hover:
    maroon border and a filled dot. The options are Button instances, so the
