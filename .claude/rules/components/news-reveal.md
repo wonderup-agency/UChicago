@@ -12,7 +12,7 @@
 ## Behavior
 
 - **Init**: rows slide in when 30% visible (90ms stagger); the title words go from 22% to full opacity as it scrolls up.
-- **Hover** (Figma "blog article row" 11582:90591): the whole row is the link (the button is `position: static`, so its `u-link-cover` stretches over the row). The 36px circle fills maroon with a white arrow. If the row has a real `.news_thumb` image (not Webflow's placeholder), a 300×200 copy (`.news_float`, fixed, radius 8px) follows the cursor with a short lerp. Not on touch screens or with reduced motion.
+- **Hover** (Figma "blog article row" 11582:90591): the whole row is the link (the button is `position: static`, so its `u-link-cover` stretches over the row). The 36px circle fills maroon with a white arrow; the arrow itself does not move (the global nudge from `buttons.css` is overridden). If the row has a real `.news_thumb` image (not Webflow's placeholder), a 300×200 copy (`.news_float`, fixed, radius 8px) follows the cursor with a short lerp. Not on touch screens or with reduced motion.
 - **Reduced motion**: no reveal and no floating image; the hover fill stays.
 - **Resize / Breakpoint**: Not used.
 

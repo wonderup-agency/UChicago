@@ -62,10 +62,29 @@
   display: none;
 }
 
-/* Only the hovered card grows when its link opens; the others keep their
-   height instead of stretching to the tallest one in the row. */
+/* Only the hovered card grows when its link opens, half up and half down
+   (Figma: the cards are centered in the row); the others keep their height
+   instead of stretching to the tallest one. The row pads the growth so the
+   card never clips (the link adds 3.5rem: 1rem line + 0.5rem margin + the
+   2rem it already had as gap; half of it on each side). */
 .reports_row {
-  align-items: flex-start;
+  align-items: center;
+  /* room for the growth inside the scroll row (overflow-x: auto also clips
+     vertically), cancelled by the margin so the layout spacing is unchanged */
+  padding-block: 1.875rem;
+  margin-block: -1.875rem;
+}
+
+/* The open link adds ~3.56rem (57px) to the card. A matching negative
+   margin, half on each side, keeps its footprint: it grows half up and half
+   down and nothing around it moves. */
+.home-card.cc-country {
+  transition: margin 450ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.home-card.cc-country:hover,
+.home-card.cc-country:focus-within {
+  margin-block: -1.78rem;
 }
 
 .home-card.cc-country:hover .report-card_cta,
@@ -76,6 +95,10 @@
 }
 
 @media (hover: none) {
+  .home-card.cc-country:focus-within {
+    margin-block: 0;
+  }
+
   .home-card.cc-country .report-card_cta {
     grid-template-rows: 1fr;
     margin-top: 0.5rem;

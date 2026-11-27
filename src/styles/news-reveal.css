@@ -33,6 +33,13 @@
   align-self: center;
 }
 
+/* The arrow stays still here (Pablo, 27 nov): the circle fill is the cue.
+   Overrides the global arrow nudge in buttons.css. */
+.news_row .button.cc-round .btn-icon svg {
+  transform: none;
+  transition: none;
+}
+
 .news_row:hover .button.cc-round,
 .news_row:focus-within .button.cc-round {
   border-color: var(--_color---primary--maroon);
