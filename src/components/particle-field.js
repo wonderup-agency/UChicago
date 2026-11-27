@@ -18,9 +18,9 @@
 //               its frame like an overflow-hidden image
 //   dust/off  → traveler: dust/off states; layers: ignored
 // Motion (after Google Antigravity): soft multi-scale noise + sine ripple,
-// sizes twinkle, colors drift between three Figma blues. Cursor: moving the
-// pointer drops ripples that travel outward and make the hero / research
-// particles swell softly as they pass (matches the hero lab, 27 nov).
+// sizes twinkle, colors drift between three Figma blues. Cursor:
+// in the hero the particles lean toward the pointer (gravity, hero lab,
+// 27 nov); in research the pointer drops soft ripples that travel outward.
 // Rivers and Team have no cursor interaction.
 // Reduced motion: static shapes, no loop. No WebGL / software GPU: no canvas.
 // --------------------------------------------------
@@ -65,6 +65,14 @@ const P = {
   rippleAmp: 10,
   rippleRadius: 162,
   rippleRise: 0.24,
+  // Cursor gravity (hero only, "Gravedad" in the hero lab, 27 nov): particles
+  // within ~gravRadius px lean toward the cursor with a slight swirl, up to
+  // ~gravAmp px, as the lab's spring settles. The pull point trails the
+  // cursor (gravFollow 1/s) and fades in/out with gravFade 1/s.
+  gravRadius: 200,
+  gravAmp: 14,
+  gravFollow: 6,
+  gravFade: 3,
   scrollDrag: 1,
   river: 16,
   riverBoost: 2.5,
@@ -77,10 +85,20 @@ const KIND = { hero: 0, research: 1, band: 2, dust: 2, team: 2, arc: 2, off: 2 }
 // Cursor ripple weight per state: only the big shapes react (Caro: no mouse
 // interaction on the rivers or the Team card).
 const RIPPLE = {
-  hero: 1,
+  hero: 0,
   research: 1,
   band: 0,
   dust: 0.6,
+  team: 0,
+  arc: 0,
+  off: 0,
+}
+// Cursor gravity weight per state: the hero only (27 nov).
+const GRAVITY = {
+  hero: 1,
+  research: 0,
+  band: 0,
+  dust: 0,
   team: 0,
   arc: 0,
   off: 0,
@@ -239,6 +257,17 @@ void ripples(inout vec2 px, float k){
     px += dir * tau*exp(1.0 - tau) * exp(-d/uRipR) * uRipA * k;
   }
 }
+// Cursor gravity: uGrav = (x, y, strength 0..1). Particles near the pull
+// point lean toward it with a slight swirl; the falloff is a gaussian of
+// radius uGravR. This is the resting offset of the hero lab's spring
+// (force / stiffness), so it reads the same without per-particle state.
+void gravity(inout vec2 px, float k){
+  if (k <= 0.001 || uGrav.z <= 0.001) return;
+  vec2 dv = px - uGrav.xy; float d = length(dv); vec2 u = dv/max(d, 0.001);
+  float q = d/uGravR; float fall = exp(-q*q*2.5);
+  vec2 f = vec2(-u.x*0.8 - u.y*0.5, -u.y*0.8 + u.x*0.5);
+  px += f * fall * uGravA * uGrav.z * k;
+}
 vec3 palette(vec2 px){
   float c = snoise(vec3(px*0.0016 + 7.3, uTime*0.07))*0.5 + 0.5;
   c = smoothstep(0.0, 0.85, c*c);
@@ -251,6 +280,7 @@ attribute vec4 aHeroA, aHeroB, aResA, aResB, aRand;
 uniform float uTime, uDelay, uHeroBlend, uResBlend, uSwirl, uBreath, uWave;
 uniform float uPR, uPoint, uVel, uRiver, uRiverT, uRush;
 uniform float uRipA, uRipR, uRipLife, uRipSpeed, uRipRise; uniform vec3 uRip[6];
+uniform vec3 uGrav; uniform float uGravR, uGravA;
 uniform float uBandC[37]; uniform float uBandW[37];
 uniform vec2 uHeroC, uRes;
 uniform vec3 uC1, uC2, uC3;
@@ -293,7 +323,7 @@ void main(){
 const TRAVEL_VERTEX = `
 attribute vec4 aSegA, aSegB;
 uniform float uSeg, uFromKind, uToKind;
-uniform vec4 uFromAnc, uToAnc; uniform vec2 uMot, uRipW;
+uniform vec4 uFromAnc, uToAnc; uniform vec2 uMot, uRipW, uGravW;
 ${UNIFORMS}
 ${COMMON}
 void main(){
@@ -311,6 +341,7 @@ void main(){
   float grow = idleMotion(px, amp);
   px.y += clamp(uVel*0.035, -60.0, 60.0) * (0.15 + aRand.x);
   ripples(px, mix(uRipW.x, uRipW.y, ts));
+  gravity(px, mix(uGravW.x, uGravW.y, ts));
   ${OUTPUT}
   vAlpha = o * min(1.0, (size*size)/(1.69));
 }`
@@ -639,6 +670,9 @@ export default async function (elements) {
     uRipLife: { value: P.rippleLife },
     uRipSpeed: { value: P.rippleSpeed },
     uRipRise: { value: P.rippleRise },
+    uGrav: { value: new Vector3(0, 0, 0) },
+    uGravR: { value: P.gravRadius },
+    uGravA: { value: P.gravAmp },
     uRush: { value: 0 },
     uRes: { value: new Vector2(1, 1) },
     uPR: { value: 1 },
@@ -679,6 +713,7 @@ export default async function (elements) {
     uToAnc: { value: new Vector4(0, 0, 1, 0) },
     uMot: { value: new Vector2(1, 1) },
     uRipW: { value: new Vector2(1, 1) },
+    uGravW: { value: new Vector2(1, 1) },
     uVel: pageVel,
     uClip: { value: new Vector4(...NO_CLIP) },
     uClipR: { value: 0 },
@@ -887,6 +922,7 @@ export default async function (elements) {
   // Pointer for the cursor ripples: travel accumulates the distance moved;
   // every P.rippleStep px a new ripple is dropped at the pointer.
   const mouse = { x: 0, y: 0, travel: 0, seen: false }
+  const grav = { x: 0, y: 0, on: 0, placed: false }
   const rips = []
   window.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'touch') return
@@ -951,6 +987,7 @@ export default async function (elements) {
       TU.uToAnc.value.set(...anchor(kb))
       TU.uMot.value.set(MOT[ka.type], MOT[kb.type])
       TU.uRipW.value.set(RIPPLE[ka.type], RIPPLE[kb.type])
+      TU.uGravW.value.set(GRAVITY[ka.type], GRAVITY[kb.type])
       TU.uSeg.value = seg
     }
 
@@ -1058,6 +1095,21 @@ export default async function (elements) {
       if (r) v.set(r.x, r.y, r.t)
       else v.set(0, 0, -1)
     })
+
+    // Cursor gravity: the pull point trails the pointer and fades in/out.
+    if (!reduced) {
+      if (mouse.seen && !grav.placed) {
+        grav.x = mouse.x
+        grav.y = mouse.y
+        grav.placed = true
+      }
+      const kf = 1 - Math.exp(-dt * P.gravFollow)
+      grav.x += (mouse.x - grav.x) * kf
+      grav.y += (mouse.y - grav.y) * kf
+      grav.on +=
+        ((mouse.seen ? 1 : 0) - grav.on) * (1 - Math.exp(-dt * P.gravFade))
+      shared.uGrav.value.set(grav.x, grav.y, grav.on)
+    }
 
     shared.uTime.value = time
     renderer.render(scene, camera)
