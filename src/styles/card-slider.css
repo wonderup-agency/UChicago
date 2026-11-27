@@ -1,0 +1,29 @@
+/* card-slider: native horizontal scroll with snap, hidden scrollbar.
+   Chevron buttons use the Webflow Button classes (.button.cc-secondary);
+   this file only sets the 48px circle and the disabled look. */
+[data-slider-track] {
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+[data-slider-track]::-webkit-scrollbar {
+  display: none;
+}
+
+[data-slider-track] > * {
+  scroll-snap-align: start;
+}
+
+[data-slider-prev],
+[data-slider-next] {
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+[data-component='card-slider'].is-static [data-slider-prev],
+[data-component='card-slider'].is-static [data-slider-next] {
+  display: none;
+}

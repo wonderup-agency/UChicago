@@ -14,3 +14,7 @@
 ## JS-only classes
 
 `is-accordion`, `is-autoplay`, `is-paused`
+
+## Tab arrow
+
+Figma: only the active tab shows the →. `research-tabs.css` hides `.research_tab-icon` on inactive tabs (fades to 50% on hover as a hint).

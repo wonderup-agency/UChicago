@@ -14,6 +14,10 @@
 
 export default [
   {
+    selector: "[data-component='card-slider']",
+    importFn: () => import('./components/card-slider.js'),
+  },
+  {
     selector: "[data-component='news-article']",
     importFn: () => import('./components/news-article.js'),
   },

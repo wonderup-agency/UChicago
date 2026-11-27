@@ -17,16 +17,60 @@
     transform 280ms ease;
 }
 
-.survey_options .button {
+/* Options as radio rows (Figma Survey 11582:41039 + Radio 11582:4746):
+   370px rows, 12px radius, label left, 18px radio right. Selected / hover:
+   maroon border and a filled dot. The options are Button instances, so the
+   selectors are scoped to the card to win over the Button variant styles. */
+.home-card.cc-survey .survey_options .button {
+  justify-content: space-between;
+  width: 100%;
+  padding: 0.75rem 1.5rem;
+  border: 2px solid var(--_color---neutral--border);
+  border-radius: 0.75rem;
+  background-color: var(--_color---neutral--white);
+  color: var(--_color---neutral--black);
+  font-family: var(--_typography---fonts--primary-font);
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.6;
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
   transition:
-    background-color 250ms ease,
-    color 250ms ease,
     border-color 250ms ease,
-    transform 200ms ease;
+    background-color 250ms ease;
 }
 
-.survey_options .button:hover {
-  transform: translateY(-2px);
+.home-card.cc-survey .survey_options .button::after {
+  content: '';
+  flex-shrink: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 2px solid var(--_color---neutral--border);
+  border-radius: 100px;
+  background: var(--_color---neutral--white);
+  transition:
+    border-color 250ms ease,
+    background 250ms ease;
+}
+
+.home-card.cc-survey .survey_options .button:hover,
+.home-card.cc-survey .survey_options .button.cc-active,
+.home-card.cc-survey .survey_options .button:focus-visible {
+  border-color: var(--_color---primary--maroon);
+  background-color: var(--_color---neutral--white);
+  color: var(--_color---neutral--black);
+}
+
+.home-card.cc-survey .survey_options .button:hover::after,
+.home-card.cc-survey .survey_options .button.cc-active::after,
+.home-card.cc-survey .survey_options .button:focus-visible::after {
+  border-color: var(--_color---primary--maroon);
+  background: radial-gradient(
+    circle,
+    var(--_color---primary--maroon) 0 43%,
+    var(--_color---neutral--white) 46%
+  );
 }
 
 @keyframes survey-step-in {
@@ -43,15 +87,12 @@
 @media (prefers-reduced-motion: reduce) {
   .survey_bar,
   .survey_step.is-leaving,
-  .survey_options .button {
+  .home-card.cc-survey .survey_options .button,
+  .home-card.cc-survey .survey_options .button::after {
     transition: none;
   }
 
   .survey_step.cc-active {
     animation: none;
-  }
-
-  .survey_options .button:hover {
-    transform: none;
   }
 }
