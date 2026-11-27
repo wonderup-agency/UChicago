@@ -20,7 +20,7 @@
 // Motion (after Google Antigravity): soft multi-scale noise + sine ripple,
 // sizes twinkle, colors drift between three Figma blues. Cursor: moving the
 // pointer drops ripples that travel outward and make the hero / research
-// particles vibrate as they pass (picked in the hero lab, 27 nov).
+// particles swell softly as they pass (matches the hero lab, 27 nov).
 // Rivers and Team have no cursor interaction.
 // Reduced motion: static shapes, no loop. No WebGL / software GPU: no canvas.
 // --------------------------------------------------
@@ -53,14 +53,18 @@ const P = {
   // Blues from the Figma hero dots, lighter than before (25 nov feedback):
   // light → mid → lavender, picked per particle by a slow noise field.
   colors: ['#bccdf9', '#9cb5f5', '#bab7f3'],
-  // Cursor ripples (hero + research only): one every rippleStep px of
-  // pointer travel, max 6 alive, each lives rippleLife s, front speed
-  // rippleSpeed px/s, displacement rippleAmp px, fades over rippleRadius.
+  // Cursor ripples (hero + research only), tuned to match the hero lab
+  // playground: one every rippleStep px of pointer travel, max 6 alive, each
+  // lives rippleLife s, front speed rippleSpeed px/s. Each particle the front
+  // crosses swells outward once (peak rippleAmp px next to the cursor,
+  // reached rippleRise s after the front) and eases back; the swell halves
+  // every ~0.7 * rippleRadius px. About 8px near the cursor, 3px at 200px.
   rippleStep: 110,
   rippleLife: 1.8,
   rippleSpeed: 380,
-  rippleAmp: 14,
-  rippleRadius: 200,
+  rippleAmp: 10,
+  rippleRadius: 162,
+  rippleRise: 0.24,
   scrollDrag: 1,
   river: 16,
   riverBoost: 2.5,
@@ -220,19 +224,19 @@ float idleMotion(inout vec2 px, float amp){
   return mix(1.0, 0.78 + 0.5*pow(n*0.5+0.5, 2.0), min(amp*4.0, 1.0));
 }
 // Cursor ripples: each uRip[i] is (x, y, age s); age < 0 = unused. A ripple
-// front travels outward; the particles it crosses move along it in a damped
-// wave (sine under a gaussian envelope), so they vibrate and settle back.
-// Fades with age and with distance from where it was dropped.
+// front travels outward; each particle it crosses swells outward once and
+// eases back (tau·e^(1-tau) curve, the response of the lab's spring to the
+// passing pulse), so there is no back-and-forth ringing. Fades with distance
+// from where it was dropped.
 void ripples(inout vec2 px, float k){
   if (k <= 0.001) return;
   for (int i = 0; i < 6; i++) {
     vec3 rp = uRip[i];
     if (rp.z < 0.0 || rp.z > uRipLife) continue;
     vec2 dv = px - rp.xy; float d = length(dv); vec2 dir = dv/max(d, 0.001);
-    float dd = d - rp.z*uRipSpeed;
-    float life = 1.0 - rp.z/uRipLife;
-    float env = exp(-(dd*dd)/2116.0) * life*life * exp(-d/(uRipR*2.2));
-    px += dir * sin(dd*0.09) * env * uRipA * k;
+    float tau = (rp.z - d/uRipSpeed) / uRipRise;
+    if (tau <= 0.0) continue;
+    px += dir * tau*exp(1.0 - tau) * exp(-d/uRipR) * uRipA * k;
   }
 }
 vec3 palette(vec2 px){
@@ -246,7 +250,7 @@ const UNIFORMS = `
 attribute vec4 aHeroA, aHeroB, aResA, aResB, aRand;
 uniform float uTime, uDelay, uHeroBlend, uResBlend, uSwirl, uBreath, uWave;
 uniform float uPR, uPoint, uVel, uRiver, uRiverT, uRush;
-uniform float uRipA, uRipR, uRipLife, uRipSpeed; uniform vec3 uRip[6];
+uniform float uRipA, uRipR, uRipLife, uRipSpeed, uRipRise; uniform vec3 uRip[6];
 uniform float uBandC[37]; uniform float uBandW[37];
 uniform vec2 uHeroC, uRes;
 uniform vec3 uC1, uC2, uC3;
@@ -634,6 +638,7 @@ export default async function (elements) {
     uRipR: { value: P.rippleRadius },
     uRipLife: { value: P.rippleLife },
     uRipSpeed: { value: P.rippleSpeed },
+    uRipRise: { value: P.rippleRise },
     uRush: { value: 0 },
     uRes: { value: new Vector2(1, 1) },
     uPR: { value: 1 },
