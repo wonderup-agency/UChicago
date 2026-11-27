@@ -35,7 +35,13 @@ export default function (elements) {
     // The bar usually sits in a track: hide the track, never the root or a step.
     if (bar) {
       const track = bar.parentElement
-      const safe = track && track !== root && !track.matches('.survey_step')
+      // In Webflow the bar sits straight in .survey next to the steps, so a
+      // parent that holds any step is not a track.
+      const safe =
+        track &&
+        track !== root &&
+        !track.matches('.survey_step') &&
+        !track.querySelector('.survey_step')
       // Inline display: a Webflow display class would override [hidden].
       ;(safe ? track : bar).style.display = 'none'
     }
