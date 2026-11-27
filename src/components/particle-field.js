@@ -18,8 +18,9 @@
 //               its frame like an overflow-hidden image
 //   dust/off  → traveler: dust/off states; layers: ignored
 // Motion (after Google Antigravity): soft multi-scale noise + sine ripple,
-// sizes twinkle, colors drift between three Figma blues, and a cursor ring
-// (hero + research only) gathers and grows the particles near its radius.
+// sizes twinkle, colors drift between three Figma blues. Cursor: moving the
+// pointer drops ripples that travel outward and make the hero / research
+// particles vibrate as they pass (picked in the hero lab, 27 nov).
 // Rivers and Team have no cursor interaction.
 // Reduced motion: static shapes, no loop. No WebGL / software GPU: no canvas.
 // --------------------------------------------------
@@ -32,6 +33,7 @@ import {
   Scene,
   ShaderMaterial,
   Vector2,
+  Vector3,
   Vector4,
   WebGLRenderer,
 } from 'three'
@@ -51,9 +53,14 @@ const P = {
   // Blues from the Figma hero dots, lighter than before (25 nov feedback):
   // light → mid → lavender, picked per particle by a slow noise field.
   colors: ['#bccdf9', '#9cb5f5', '#bab7f3'],
-  // Cursor ring (hero + research only): lag; no ring without a pointer.
-  ringLag: 2.4,
-  ringIdle: 0,
+  // Cursor ripples (hero + research only): one every rippleStep px of
+  // pointer travel, max 6 alive, each lives rippleLife s, front speed
+  // rippleSpeed px/s, displacement rippleAmp px, fades over rippleRadius.
+  rippleStep: 110,
+  rippleLife: 1.8,
+  rippleSpeed: 380,
+  rippleAmp: 14,
+  rippleRadius: 200,
   scrollDrag: 1,
   river: 16,
   riverBoost: 2.5,
@@ -63,9 +70,9 @@ const P = {
 // No clipping: a rect far larger than any screen.
 const NO_CLIP = [-1e4, -1e4, 1e4, 1e4]
 const KIND = { hero: 0, research: 1, band: 2, dust: 2, team: 2, arc: 2, off: 2 }
-// Cursor ring weight per state: only the big shapes react (Caro: no mouse
+// Cursor ripple weight per state: only the big shapes react (Caro: no mouse
 // interaction on the rivers or the Team card).
-const RING = {
+const RIPPLE = {
   hero: 1,
   research: 1,
   band: 0,
@@ -212,24 +219,21 @@ float idleMotion(inout vec2 px, float amp){
   float n = snoise(vec3(px*0.004 + 31.0, t*0.25));
   return mix(1.0, 0.78 + 0.5*pow(n*0.5+0.5, 2.0), min(amp*4.0, 1.0));
 }
-// Cursor ring (Antigravity, toned down 27 nov): a ring follows the pointer
-// with lag and only gently nudges the particles near its radius toward it
-// (small pull + tiny swirl). No growth, no tint, nothing without a pointer.
-// Returns (size factor, unused).
-vec2 ring(inout vec2 px, float k){
-  if (k <= 0.001) return vec2(1.0, 0.0);
-  vec2 dv = px - uRing; float d = length(dv); vec2 dir = dv/max(d, 0.001);
-  float R = uRingR;
-  float de = d + snoise(vec3(px*0.005, uTime*0.3))*R*0.09;
-  float w = R*0.34, w2 = R*0.11;
-  float band = smoothstep(R - 2.0*w, R, de) - smoothstep(R, R + w, de);
-  float thin = smoothstep(R - 2.0*w2, R, de) - smoothstep(R, R + w2, de);
-  band = clamp(band, 0.0, 1.0); thin = clamp(thin, 0.0, 1.0);
-  px -= dir*(d - R)*pow(thin, 0.75)*0.12*k;
-  px += vec2(-dir.y, dir.x)*band*2.0*k*sin(uTime*0.9 + aRand.x*6.2831);
-  // Very subtle (27 nov feedback): it only nudges particles, no growth or tint.
-  float grow = 1.0;
-  return vec2(grow, 0.0);
+// Cursor ripples: each uRip[i] is (x, y, age s); age < 0 = unused. A ripple
+// front travels outward; the particles it crosses move along it in a damped
+// wave (sine under a gaussian envelope), so they vibrate and settle back.
+// Fades with age and with distance from where it was dropped.
+void ripples(inout vec2 px, float k){
+  if (k <= 0.001) return;
+  for (int i = 0; i < 6; i++) {
+    vec3 rp = uRip[i];
+    if (rp.z < 0.0 || rp.z > uRipLife) continue;
+    vec2 dv = px - rp.xy; float d = length(dv); vec2 dir = dv/max(d, 0.001);
+    float dd = d - rp.z*uRipSpeed;
+    float life = 1.0 - rp.z/uRipLife;
+    float env = exp(-(dd*dd)/2116.0) * life*life * exp(-d/(uRipR*2.2));
+    px += dir * sin(dd*0.09) * env * uRipA * k;
+  }
 }
 vec3 palette(vec2 px){
   float c = snoise(vec3(px*0.0016 + 7.3, uTime*0.07))*0.5 + 0.5;
@@ -241,9 +245,10 @@ vec3 palette(vec2 px){
 const UNIFORMS = `
 attribute vec4 aHeroA, aHeroB, aResA, aResB, aRand;
 uniform float uTime, uDelay, uHeroBlend, uResBlend, uSwirl, uBreath, uWave;
-uniform float uPR, uPoint, uVel, uRiver, uRiverT, uRush, uRingR, uRingK;
+uniform float uPR, uPoint, uVel, uRiver, uRiverT, uRush;
+uniform float uRipA, uRipR, uRipLife, uRipSpeed; uniform vec3 uRip[6];
 uniform float uBandC[37]; uniform float uBandW[37];
-uniform vec2 uHeroC, uRes, uRing;
+uniform vec2 uHeroC, uRes;
 uniform vec3 uC1, uC2, uC3;
 varying float vAlpha, vSize; varying vec3 vColor;
 `
@@ -261,7 +266,7 @@ const OUTPUT = `
 
 const VERTEX = `
 attribute vec4 aSeg;
-uniform float uKind, uMot, uOpacity, uReveal, uRingW;
+uniform float uKind, uMot, uOpacity, uReveal, uRipW;
 uniform vec4 uAnc;
 ${UNIFORMS}
 ${COMMON}
@@ -272,8 +277,7 @@ void main(){
   float amp = m*uMot*s;
   float grow = idleMotion(px, amp);
   px.y += clamp(uVel*0.035, -60.0, 60.0) * (0.15 + aRand.x);
-  vec2 rg = ring(px, uRingK*uRingW);
-  grow *= rg.x;
+  ripples(px, uRipW);
   ${OUTPUT}
   // Layers: each particle fades in/out at its own random moment while
   // uReveal runs 0 → 1, so the shape appears in random order.
@@ -285,7 +289,7 @@ void main(){
 const TRAVEL_VERTEX = `
 attribute vec4 aSegA, aSegB;
 uniform float uSeg, uFromKind, uToKind;
-uniform vec4 uFromAnc, uToAnc; uniform vec2 uMot, uRingW;
+uniform vec4 uFromAnc, uToAnc; uniform vec2 uMot, uRipW;
 ${UNIFORMS}
 ${COMMON}
 void main(){
@@ -302,8 +306,7 @@ void main(){
   float amp = mix(fm*uMot.x, tm*uMot.y, ts) * s;
   float grow = idleMotion(px, amp);
   px.y += clamp(uVel*0.035, -60.0, 60.0) * (0.15 + aRand.x);
-  vec2 rg = ring(px, uRingK*mix(uRingW.x, uRingW.y, ts));
-  grow *= rg.x;
+  ripples(px, mix(uRipW.x, uRipW.y, ts));
   ${OUTPUT}
   vAlpha = o * min(1.0, (size*size)/(1.69));
 }`
@@ -626,9 +629,11 @@ export default async function (elements) {
     uSwirl: { value: P.swirl },
     uBreath: { value: P.breath },
     uWave: { value: P.wave },
-    uRing: { value: new Vector2() },
-    uRingR: { value: 150 },
-    uRingK: { value: 0 },
+    uRip: { value: [...Array(6)].map(() => new Vector3(0, 0, -1)) },
+    uRipA: { value: P.rippleAmp },
+    uRipR: { value: P.rippleRadius },
+    uRipLife: { value: P.rippleLife },
+    uRipSpeed: { value: P.rippleSpeed },
     uRush: { value: 0 },
     uRes: { value: new Vector2(1, 1) },
     uPR: { value: 1 },
@@ -668,7 +673,7 @@ export default async function (elements) {
     uFromAnc: { value: new Vector4(0, 0, 1, 0) },
     uToAnc: { value: new Vector4(0, 0, 1, 0) },
     uMot: { value: new Vector2(1, 1) },
-    uRingW: { value: new Vector2(1, 1) },
+    uRipW: { value: new Vector2(1, 1) },
     uVel: pageVel,
     uClip: { value: new Vector4(...NO_CLIP) },
     uClipR: { value: 0 },
@@ -713,8 +718,8 @@ export default async function (elements) {
       uMot: { value: MOT[type] },
       uAnc: { value: new Vector4(0, 0, 1, 0) },
       uOpacity: { value: 1 },
-      // No cursor ring on layers (rivers, team, arc).
-      uRingW: { value: 0 },
+      // No cursor ripples on layers (rivers, team, arc).
+      uRipW: { value: 0 },
       // The rush river runs on its own clock (gusts), see frame().
       uRush: { value: rush ? 1 : 0 },
       uRiverT: rush ? { value: 0 } : shared.uRiverT,
@@ -874,18 +879,21 @@ export default async function (elements) {
   window.addEventListener('research:change', (e) => resGo(e.detail.index))
 
   // ── input ────────────────────────────────────────────────────────
-  // Pointer for the cursor ring. s eases 0 → 1 while a mouse is over the page.
-  const mouse = { tx: 0, ty: 0, s: 0, ts: 0 }
-  const ringPos = { x: window.innerWidth / 2, y: window.innerHeight / 2 }
+  // Pointer for the cursor ripples: travel accumulates the distance moved;
+  // every P.rippleStep px a new ripple is dropped at the pointer.
+  const mouse = { x: 0, y: 0, travel: 0, seen: false }
+  const rips = []
   window.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'touch') return
-    mouse.tx = e.clientX
-    mouse.ty = e.clientY
-    mouse.ts = 1
+    if (mouse.seen)
+      mouse.travel += Math.hypot(e.clientX - mouse.x, e.clientY - mouse.y)
+    mouse.x = e.clientX
+    mouse.y = e.clientY
+    mouse.seen = true
   })
   document.documentElement.addEventListener(
     'pointerleave',
-    () => (mouse.ts = 0)
+    () => (mouse.seen = false)
   )
 
   const resize = () => {
@@ -937,7 +945,7 @@ export default async function (elements) {
       TU.uFromAnc.value.set(...anchor(ka))
       TU.uToAnc.value.set(...anchor(kb))
       TU.uMot.value.set(MOT[ka.type], MOT[kb.type])
-      TU.uRingW.value.set(RING[ka.type], RING[kb.type])
+      TU.uRipW.value.set(RIPPLE[ka.type], RIPPLE[kb.type])
       TU.uSeg.value = seg
     }
 
@@ -1031,23 +1039,20 @@ export default async function (elements) {
     if (!reduced) travelRiver.t += dt * travelRiver.boost
     travelRiverT.value = travelRiver.t
 
-    // Cursor ring: follows the pointer with lag; without a pointer (touch,
-    // pointer outside) it wanders slowly around the middle of the screen.
-    mouse.s += (mouse.ts - mouse.s) * (1 - Math.exp(-dt * 1.4))
-    const vw = window.innerWidth
-    const wx =
-      vw / 2 +
-      Math.sin(time * 0.23) * vw * 0.16 +
-      Math.sin(time * 0.11 + 1.7) * vw * 0.06
-    const wy = vh * 0.45 + Math.cos(time * 0.19) * vh * 0.14
-    const tx = wx + (mouse.tx - wx) * mouse.s
-    const ty = wy + (mouse.ty - wy) * mouse.s
-    const kr = 1 - Math.exp(-dt * P.ringLag)
-    ringPos.x += (tx - ringPos.x) * kr
-    ringPos.y += (ty - ringPos.y) * kr
-    shared.uRing.value.set(ringPos.x, ringPos.y)
-    shared.uRingR.value = Math.min(190, Math.max(110, Math.min(vw, vh) * 0.16))
-    shared.uRingK.value = reduced ? 0 : P.ringIdle + (1 - P.ringIdle) * mouse.s
+    // Cursor ripples: drop one per P.rippleStep px moved (max 6 alive),
+    // age them, and hand (x, y, age) to the shaders; age -1 = unused slot.
+    if (!reduced && mouse.travel > P.rippleStep) {
+      mouse.travel = 0
+      rips.push({ x: mouse.x, y: mouse.y, t: 0 })
+      if (rips.length > 6) rips.shift()
+    }
+    rips.forEach((r) => (r.t += dt))
+    while (rips.length && rips[0].t > P.rippleLife) rips.shift()
+    shared.uRip.value.forEach((v, i) => {
+      const r = rips[i]
+      if (r) v.set(r.x, r.y, r.t)
+      else v.set(0, 0, -1)
+    })
 
     shared.uTime.value = time
     renderer.render(scene, camera)

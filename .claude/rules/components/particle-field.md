@@ -23,7 +23,7 @@ Both vertex shaders share one GLSL block (`COMMON`: helpers, `state()`, `idleMot
 
 - **Idle**: curl noise at two scales + a low sine ripple (`P.wave` 1.2px) + a size twinkle from noise.
 - **Color**: dots stay round (Figma) but each one takes a blue from a slow noise field across three Figma-derived blues (`P.colors`: light, mid, lavender), lighter than the old single `#7ea0f0` (Caro: the dark tone hurt the hero title).
-- **Cursor ring** (replaces the mouse repulsion; toned down 27 nov after Pablo's review): an invisible ring (`uRing`, radius `uRingR` = 16% of the short viewport side, 110–190px) follows the pointer with lag (`P.ringLag`). It only nudges particles near its radius toward it (small pull, tiny swirl): no growth, no tint, and no effect without a pointer (`P.ringIdle` 0). Weight per state in `RING`: hero and research 1, everything else 0, so rivers, Team and the arc have no cursor interaction (Pastel #17).
+- **Cursor ripples** (picked by Pablo in the hero lab, 27 nov; replaced the cursor ring, which replaced the mouse repulsion): moving the pointer drops a ripple every `P.rippleStep` (110) px of travel, max 6 alive. Each is passed as `uRip[i]` = (x, y, age); its front travels outward at `P.rippleSpeed` (380 px/s) for `P.rippleLife` (1.8 s), and the particles it crosses move along it in a damped wave (sine under a gaussian envelope, `P.rippleAmp` 14 px), fading with age and with distance (`P.rippleRadius` 200). Nothing happens with the pointer still or on touch. Weight per state in `RIPPLE`: hero and research 1, everything else 0, so rivers, Team and the arc have no cursor interaction (Pastel #17).
 - **Rivers** (`flow`): particles stream along the Figma band while the band rolls like a travelling wave in the flow direction (`riverWave`: two sine harmonics on the centre line, width breathing). Lane speeds are close (0.8–1.2×), so the flow reads even.
 - **Rush**: the first river after research runs on its own clock, `P.rush` (1.9×) faster with a gust every ~11s and more spread between lanes (`uRush`). Direction still comes from `data-dir` on the Flow Divider (Pastel #11/#12: that river should go right → left, `-1`; the next one left → right, `1`).
 - **Team bend**: same wave idea on the arc (radius ripples along the bend).
@@ -40,4 +40,4 @@ Reduced motion: static shapes, no loop. No WebGL / software GPU: no canvas. DPR 
 
 ## Lifecycle
 
-No hooks returned; listens to `resize`, `pointermove` (cursor ring), `visibilitychange` and `research:change` itself.
+No hooks returned; listens to `resize`, `pointermove` (cursor ripples), `visibilitychange` and `research:change` itself.
