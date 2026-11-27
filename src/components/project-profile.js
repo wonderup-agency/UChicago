@@ -143,7 +143,7 @@ export default function (elements) {
   const milestonesWrap = $('[data-panel-milestones-wrap]')
   const milestonesEl = $('[data-panel-milestones]')
   const ctaWrap = $('[data-panel-cta-wrap]')
-  // Visible label (.btn-text, twice for the hover roll) + screen-reader label
+  // Visible label (.btn-text) + screen-reader label
   const cta = buttonFor($('[data-panel-cta]'))
   const cta2 = buttonFor($('[data-panel-cta-2]'))
 

@@ -67,6 +67,11 @@ Components are registered in `src/components.js` as an array of `{ selector, imp
 - No CSS-in-JS, no CSS modules
 - **Global styles** (site-wide, e.g. button hover states) live in `src/styles/` and are imported once from `global.js`. They only add behavior Webflow classes can't express (parent-hover, keyframes); the base look stays in Webflow classes/variables
 
+## Buttons
+
+- Use the Button component. Variants: Primary, Secondary, Primary Dark and Secondary Dark (the Dark ones go on maroon backgrounds). Size S = Button Class `cc-sm`, text link = `cc-link`, icon-only = `cc-round`.
+- Disabled: set Attribute Name `aria-disabled`, value `true` (styled in `buttons.css`). Never style a disabled look by hand.
+
 ## Form controls
 
 - Dropdowns: build a native `<select>` in Webflow (with a `<label>`) and enhance it with `enhanceSelect()` from `src/utils/dropdown.js`. Keep reading/writing the `<select>` value and listening to its `change` event; call `refresh()` after rewriting its options or `disabled`. Disabled `<option>`s render greyed out (`aria-disabled`) and are skipped by keyboard, hover and click.

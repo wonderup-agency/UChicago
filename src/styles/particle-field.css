@@ -43,18 +43,3 @@
     rgb(255 255 255 / 0%) 100%
   );
 }
-
-/* Hero secondary button: solid white so the particles never show through
-   it. The hover keeps the soft maroon tint, mixed on white (still opaque). */
-.hero_btns .button[data-wf--button--button-variant='secondary'] {
-  background-color: var(--_color---neutral--white);
-}
-
-.hero_btns .button[data-wf--button--button-variant='secondary']:hover,
-.hero_btns .button[data-wf--button--button-variant='secondary']:focus-visible {
-  background-color: color-mix(
-    in srgb,
-    var(--_color---primary--maroon) 8%,
-    var(--_color---neutral--white)
-  );
-}
