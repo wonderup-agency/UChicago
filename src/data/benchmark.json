@@ -1,0 +1,707 @@
+{
+  "_source": "Prototype lab_website_upd_0208 js/survey-stats.js (aggregates from survey_clean.dta, VC + PE + angels) and js/survey-scheme.js (privacy-safe options, every answer cell >= 5 respondents). Shares are by market focus only.",
+  "total": 1848,
+  "types": {
+    "vc": {
+      "label": "Venture Capital",
+      "short": "VC",
+      "count": 801
+    },
+    "pe": {
+      "label": "Private Equity / Growth",
+      "short": "PE",
+      "count": 684
+    },
+    "angel": {
+      "label": "Angel",
+      "short": "angel",
+      "count": 363
+    }
+  },
+  "focus": {
+    "em": {
+      "label": "Emerging markets",
+      "note": "Primarily or exclusively EM",
+      "peer": "emerging markets",
+      "share": 43
+    },
+    "dm": {
+      "label": "Developed markets",
+      "note": "Primarily or exclusively DM",
+      "peer": "developed markets",
+      "share": 45
+    },
+    "global": {
+      "label": "Global",
+      "note": "No specific regional emphasis",
+      "peer": "global mandates",
+      "share": 12
+    }
+  },
+  "regionShare": {
+    "na": 27,
+    "eu": 30,
+    "asia": 20,
+    "latam": 10,
+    "africa": 8,
+    "mena": 5
+  },
+  "regionsFull": [
+    {
+      "v": "na",
+      "label": "North America",
+      "members": [
+        "na"
+      ]
+    },
+    {
+      "v": "eu",
+      "label": "Europe",
+      "members": [
+        "eu"
+      ]
+    },
+    {
+      "v": "asia",
+      "label": "Asia",
+      "members": [
+        "asia"
+      ]
+    },
+    {
+      "v": "latam",
+      "label": "Latin America",
+      "members": [
+        "latam"
+      ]
+    },
+    {
+      "v": "africa",
+      "label": "Africa",
+      "members": [
+        "africa"
+      ]
+    },
+    {
+      "v": "mena",
+      "label": "Middle East",
+      "members": [
+        "mena"
+      ]
+    }
+  ],
+  "sizeFull": {
+    "vcpe": [
+      {
+        "v": "s",
+        "label": "Under $100 million",
+        "members": [
+          "s"
+        ]
+      },
+      {
+        "v": "m",
+        "label": "$100-$500 million",
+        "members": [
+          "m"
+        ]
+      },
+      {
+        "v": "l",
+        "label": "Over $500 million",
+        "members": [
+          "l"
+        ]
+      }
+    ],
+    "angel": [
+      {
+        "v": "s",
+        "label": "Under $50k",
+        "members": [
+          "s"
+        ]
+      },
+      {
+        "v": "m",
+        "label": "$50k-$250k",
+        "members": [
+          "m"
+        ]
+      },
+      {
+        "v": "l",
+        "label": "$250k-$1M",
+        "members": [
+          "l"
+        ]
+      },
+      {
+        "v": "xl",
+        "label": "Over $1M",
+        "members": [
+          "xl"
+        ]
+      }
+    ]
+  },
+  "branches": {
+    "vc|em": {
+      "region": [
+        {
+          "v": "na",
+          "label": "North America",
+          "members": [
+            "na"
+          ]
+        },
+        {
+          "v": "eu",
+          "label": "Europe",
+          "members": [
+            "eu"
+          ]
+        },
+        {
+          "v": "asia",
+          "label": "Asia",
+          "members": [
+            "asia"
+          ]
+        },
+        {
+          "v": "latam",
+          "label": "Latin America",
+          "members": [
+            "latam"
+          ]
+        },
+        {
+          "v": "africa",
+          "label": "Africa",
+          "members": [
+            "africa"
+          ]
+        },
+        {
+          "v": "mena",
+          "label": "Middle East",
+          "members": [
+            "mena"
+          ]
+        }
+      ],
+      "size": [
+        {
+          "v": "s",
+          "label": "Under $100 million",
+          "members": [
+            "s"
+          ]
+        },
+        {
+          "v": "mplus",
+          "label": "Over $100 million",
+          "members": [
+            "m",
+            "l"
+          ]
+        }
+      ]
+    },
+    "vc|dm": {
+      "region": [
+        {
+          "v": "nweu",
+          "label": "North America & Europe",
+          "members": [
+            "na",
+            "eu"
+          ]
+        },
+        {
+          "v": "row",
+          "label": "Rest of world",
+          "members": [
+            "asia",
+            "latam",
+            "africa",
+            "mena"
+          ]
+        }
+      ],
+      "size": [
+        {
+          "v": "s",
+          "label": "Under $100 million",
+          "members": [
+            "s"
+          ]
+        },
+        {
+          "v": "m",
+          "label": "$100-$500 million",
+          "members": [
+            "m"
+          ]
+        },
+        {
+          "v": "l",
+          "label": "Over $500 million",
+          "members": [
+            "l"
+          ]
+        }
+      ]
+    },
+    "vc|global": {
+      "region": [
+        {
+          "v": "nweu",
+          "label": "North America & Europe",
+          "members": [
+            "na",
+            "eu"
+          ]
+        },
+        {
+          "v": "row",
+          "label": "Rest of world",
+          "members": [
+            "asia",
+            "latam",
+            "africa",
+            "mena"
+          ]
+        }
+      ],
+      "size": [
+        {
+          "v": "s",
+          "label": "Under $100 million",
+          "members": [
+            "s"
+          ]
+        },
+        {
+          "v": "m",
+          "label": "$100-$500 million",
+          "members": [
+            "m"
+          ]
+        },
+        {
+          "v": "l",
+          "label": "Over $500 million",
+          "members": [
+            "l"
+          ]
+        }
+      ]
+    },
+    "pe|em": {
+      "region": [
+        {
+          "v": "na",
+          "label": "North America",
+          "members": [
+            "na"
+          ]
+        },
+        {
+          "v": "eu",
+          "label": "Europe",
+          "members": [
+            "eu"
+          ]
+        },
+        {
+          "v": "asia",
+          "label": "Asia",
+          "members": [
+            "asia"
+          ]
+        },
+        {
+          "v": "latam",
+          "label": "Latin America",
+          "members": [
+            "latam"
+          ]
+        },
+        {
+          "v": "africa",
+          "label": "Africa",
+          "members": [
+            "africa"
+          ]
+        },
+        {
+          "v": "mena",
+          "label": "Middle East",
+          "members": [
+            "mena"
+          ]
+        }
+      ],
+      "size": [
+        {
+          "v": "s",
+          "label": "Under $100 million",
+          "members": [
+            "s"
+          ]
+        },
+        {
+          "v": "m",
+          "label": "$100-$500 million",
+          "members": [
+            "m"
+          ]
+        },
+        {
+          "v": "l",
+          "label": "Over $500 million",
+          "members": [
+            "l"
+          ]
+        }
+      ]
+    },
+    "pe|dm": {
+      "region": [
+        {
+          "v": "nweu",
+          "label": "North America & Europe",
+          "members": [
+            "na",
+            "eu"
+          ]
+        },
+        {
+          "v": "row",
+          "label": "Rest of world",
+          "members": [
+            "asia",
+            "latam",
+            "africa",
+            "mena"
+          ]
+        }
+      ],
+      "size": [
+        {
+          "v": "s",
+          "label": "Under $100 million",
+          "members": [
+            "s"
+          ]
+        },
+        {
+          "v": "m",
+          "label": "$100-$500 million",
+          "members": [
+            "m"
+          ]
+        },
+        {
+          "v": "l",
+          "label": "Over $500 million",
+          "members": [
+            "l"
+          ]
+        }
+      ]
+    },
+    "pe|global": {
+      "region": [
+        {
+          "v": "all",
+          "label": "All regions",
+          "members": [
+            "na",
+            "eu",
+            "asia",
+            "latam",
+            "africa",
+            "mena"
+          ]
+        }
+      ],
+      "size": [
+        {
+          "v": "s",
+          "label": "Under $100 million",
+          "members": [
+            "s"
+          ]
+        },
+        {
+          "v": "m",
+          "label": "$100-$500 million",
+          "members": [
+            "m"
+          ]
+        },
+        {
+          "v": "l",
+          "label": "Over $500 million",
+          "members": [
+            "l"
+          ]
+        }
+      ]
+    },
+    "angel|em": {
+      "region": [
+        {
+          "v": "nweu",
+          "label": "North America & Europe",
+          "members": [
+            "na",
+            "eu"
+          ]
+        },
+        {
+          "v": "row",
+          "label": "Rest of world",
+          "members": [
+            "asia",
+            "latam",
+            "africa",
+            "mena"
+          ]
+        }
+      ],
+      "size": [
+        {
+          "v": "s",
+          "label": "Under $50k",
+          "members": [
+            "s"
+          ]
+        },
+        {
+          "v": "mplus",
+          "label": "Over $50k",
+          "members": [
+            "m",
+            "l",
+            "xl"
+          ]
+        }
+      ]
+    },
+    "angel|dm": {
+      "region": [
+        {
+          "v": "nweu",
+          "label": "North America & Europe",
+          "members": [
+            "na",
+            "eu"
+          ]
+        },
+        {
+          "v": "row",
+          "label": "Rest of world",
+          "members": [
+            "asia",
+            "latam",
+            "africa",
+            "mena"
+          ]
+        }
+      ],
+      "size": [
+        {
+          "v": "s",
+          "label": "Under $50k",
+          "members": [
+            "s"
+          ]
+        },
+        {
+          "v": "mplus",
+          "label": "Over $50k",
+          "members": [
+            "m",
+            "l",
+            "xl"
+          ]
+        }
+      ]
+    },
+    "angel|global": {
+      "region": [
+        {
+          "v": "nweu",
+          "label": "North America & Europe",
+          "members": [
+            "na",
+            "eu"
+          ]
+        },
+        {
+          "v": "row",
+          "label": "Rest of world",
+          "members": [
+            "asia",
+            "latam",
+            "africa",
+            "mena"
+          ]
+        }
+      ],
+      "size": [
+        {
+          "v": "s",
+          "label": "Under $50k",
+          "members": [
+            "s"
+          ]
+        },
+        {
+          "v": "mplus",
+          "label": "Over $50k",
+          "members": [
+            "m",
+            "l",
+            "xl"
+          ]
+        }
+      ]
+    }
+  },
+  "aum": {
+    "em": {
+      "s": 50,
+      "m": 29,
+      "l": 20
+    },
+    "dm": {
+      "s": 40,
+      "m": 29,
+      "l": 32
+    },
+    "global": {
+      "s": 45,
+      "m": 23,
+      "l": 33
+    },
+    "overall": {
+      "s": 45,
+      "m": 28,
+      "l": 27
+    }
+  },
+  "check": {
+    "em": {
+      "s": 68,
+      "m": 24,
+      "l": 8,
+      "xl": 0
+    },
+    "dm": {
+      "s": 59,
+      "m": 35,
+      "l": 3,
+      "xl": 2
+    },
+    "global": {
+      "s": 67,
+      "m": 25,
+      "l": 5,
+      "xl": 3
+    },
+    "overall": {
+      "s": 63,
+      "m": 30,
+      "l": 5,
+      "xl": 2
+    }
+  },
+  "risk": {
+    "options": [
+      {
+        "v": "avoid",
+        "label": "Avoidance",
+        "note": "Exclude certain regions or sectors entirely"
+      },
+      {
+        "v": "diversify",
+        "label": "Diversification",
+        "note": "Spread exposure across regions and sectors"
+      },
+      {
+        "v": "mitigate",
+        "label": "Active mitigation",
+        "note": "Insurance, hedging, cash-flow management, local ties"
+      },
+      {
+        "v": "none",
+        "label": "Not actively managed",
+        "note": ""
+      }
+    ],
+    "em": {
+      "avoid": 38,
+      "diversify": 32,
+      "mitigate": 21,
+      "none": 9
+    },
+    "dm": {
+      "avoid": 43,
+      "diversify": 26,
+      "mitigate": 15,
+      "none": 16
+    },
+    "global": {
+      "avoid": 38,
+      "diversify": 32,
+      "mitigate": 18,
+      "none": 12
+    },
+    "overall": {
+      "avoid": 40,
+      "diversify": 29,
+      "mitigate": 18,
+      "none": 12
+    }
+  },
+  "sizeLabels": {
+    "aum": {
+      "s": "Under $100 million",
+      "m": "$100-$500 million",
+      "l": "Over $500 million"
+    },
+    "check": {
+      "s": "Under $50k",
+      "m": "$50k-$250k",
+      "l": "$250k-$1M",
+      "xl": "Over $1M"
+    }
+  },
+  "profiles": {
+    "emAngel": [
+      "EM Angel",
+      "You back emerging-market companies with your own capital — one of the rarer and most locally-informed profiles in our survey."
+    ],
+    "emNavigator": [
+      "EM Navigator",
+      "You manage risk the way most successful EM investors in our survey do — through active mitigation and diversification rather than avoidance."
+    ],
+    "dmSpecialist": [
+      "DM Specialist",
+      "Like most DM-focused investors in our survey, you respond to political and currency risk primarily by avoiding exposure."
+    ],
+    "globalGeneralist": [
+      "Global Generalist",
+      "You invest across markets without a regional anchor — a small, distinctive group among our survey respondents."
+    ],
+    "contrarian": [
+      "Contrarian",
+      "Your risk approach differs from the typical investor with your market focus — in our data, that often signals a distinctive local strategy."
+    ]
+  }
+}

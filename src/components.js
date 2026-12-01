@@ -14,6 +14,10 @@
 
 export default [
   {
+    selector: "[data-component='benchmark']",
+    importFn: () => import('./components/benchmark.js'),
+  },
+  {
     selector: "[data-component='card-slider']",
     importFn: () => import('./components/card-slider.js'),
   },

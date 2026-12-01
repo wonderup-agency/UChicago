@@ -3,7 +3,7 @@
 // --------------------------------------------------
 // Benchmark teaser on the home page. Only the first question is shown; the
 // progress bar and counter are hidden. Each option is a real link to the
-// benchmark page with the answer in the URL (?investor=venture-capital),
+// benchmark page with the answer in the URL (?investor=vc, from data-value),
 // where the rest of the questions live. Clicking marks the option active
 // before the page changes.
 //
