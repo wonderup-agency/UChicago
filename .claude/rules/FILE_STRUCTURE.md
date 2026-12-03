@@ -14,6 +14,7 @@
 │   │   ├── cards.css              Card hover glow, country report link reveal, Team avatar float
 │   │   ├── detail-page.css        CMS template pages (popup at full width): [hidden] beats display flex
 │   │   ├── dropdown.css           Custom dropdown popup (used by utils/dropdown.js)
+│   │   ├── event-list.css         /events: conference cards stretch inside .w-dyn-item
 │   │   ├── list-row.css           Shared row pattern: numbering (01, 02…) + hover
 │   │   ├── news-article.css       News article template: authors commas, body subtitles
 │   │   ├── project-profile.css    Research project panel: avatars + milestones timeline
@@ -22,6 +23,8 @@
 │   │   ├── motion.js              Shared motion + data helpers (loadJson, reducedMotion, countUp)
 │   │   ├── dropdown.js            enhanceSelect(): native <select> → accessible custom dropdown
 │   │   ├── date.js                monthYear() / formatDates(): CMS dates → "Month YYYY"
+│   │   ├── detail.js              tidyDetail() / detailHref(): CMS template tidy shared by detail-page and detail-modal
+│   │   ├── event.js               Events: upcoming vs past, status tag, Google Calendar link, copy link
 │   │   └── route.js               detailRoute(): popup ↔ real CMS page URL (/people/<slug>), title, legacy ?param
 │   └── pages/
 │       └── .gitkeep               Per-page standalone bundles go here

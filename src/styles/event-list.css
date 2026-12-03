@@ -1,0 +1,32 @@
+/* event-list: /events. The conference cards sit in .events_grid (flex row);
+   Webflow wraps each card in .w-dyn-item, which must stretch too. */
+.events_grid > .w-dyn-item {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.events_grid > .w-dyn-item > * {
+  flex: 1;
+}
+
+.events_grid > .w-dyn-item[hidden] {
+  display: none;
+}
+
+/* Whole card / row opens the event */
+[data-event-item] {
+  cursor: pointer;
+}
+
+/* Past rows (Figma): no "+" button. Its link (.list-row_btn.cc-cover in
+   Webflow) covers the row instead, so it must not take the row nudge. */
+.list-row .list-row_btn.cc-cover {
+  transform: none !important;
+}
+
+.list-row_btn.cc-cover:focus-visible {
+  outline: 2px solid currentColor;
+  outline-color: var(--_color---neutral--mid-gray-2);
+  outline-offset: -2px;
+}

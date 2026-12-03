@@ -85,6 +85,9 @@ Components are registered in `src/components.js` as an array of `{ selector, imp
 - Every CMS item that opens in a popup also has a real page: its CMS Template (`/people/<slug>`, `/research/<slug>`, `/news/<slug>`), built as the popup at full width with a close X that links to the listing. That page is what Google indexes and what shared links open.
 - In the listing, the trigger is a real `<a href="/<base>/<slug>">`. The component opens the panel on click and syncs the URL and tab title with `detailRoute()` from `src/utils/route.js` (pushState on open, back closes). Never use a query param (`?person=`) as the item's URL; legacy params are only read to redirect to the path.
 - SEO title of every template: `{Name} | Entrepreneurship Research Lab | Chicago Booth` (same as the title the popup sets).
+- New listings use `detail-modal`: the popup fetches the item's template page and shows its `[data-detail-panel]`, so fields live only on the template (no hidden data blocks to keep in sync). People, Research and News still copy data blocks (older pattern; move them over when touched).
+- Shared tidy rules for template content (`data-detail-cta`, `-optional`, `-list`, `-href`) live in `src/utils/detail.js` (`tidyDetail`); event-specific behavior (status, calendar, copy link) in `src/utils/event.js`.
+- Anything that depends on today's date (upcoming vs past) is decided in JS, never with Collection List filters, so the page stays right without a republish.
 
 ## Error Handling
 

@@ -14,6 +14,14 @@
 
 export default [
   {
+    selector: "[data-component='event-list']",
+    importFn: () => import('./components/event-list.js'),
+  },
+  {
+    selector: "[data-component='detail-modal']",
+    importFn: () => import('./components/detail-modal.js'),
+  },
+  {
     selector: "[data-component='detail-page']",
     importFn: () => import('./components/detail-page.js'),
   },
