@@ -14,6 +14,10 @@
 
 export default [
   {
+    selector: "[data-component='detail-page']",
+    importFn: () => import('./components/detail-page.js'),
+  },
+  {
     selector: "[data-component='benchmark']",
     importFn: () => import('./components/benchmark.js'),
   },

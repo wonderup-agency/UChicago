@@ -12,6 +12,7 @@
 │   │   ├── buttons.css            Button extras Webflow can't do: arrow nudge, link underline, disabled, cc-round
 │   │   ├── card-slider.css        Data spotlight row: scroll-snap, chevron size
 │   │   ├── cards.css              Card hover glow, country report link reveal, Team avatar float
+│   │   ├── detail-page.css        CMS template pages (popup at full width): [hidden] beats display flex
 │   │   ├── dropdown.css           Custom dropdown popup (used by utils/dropdown.js)
 │   │   ├── list-row.css           Shared row pattern: numbering (01, 02…) + hover
 │   │   ├── news-article.css       News article template: authors commas, body subtitles
@@ -20,7 +21,8 @@
 │   ├── utils/
 │   │   ├── motion.js              Shared motion + data helpers (loadJson, reducedMotion, countUp)
 │   │   ├── dropdown.js            enhanceSelect(): native <select> → accessible custom dropdown
-│   │   └── date.js                monthYear() / formatDates(): CMS dates → "Month YYYY"
+│   │   ├── date.js                monthYear() / formatDates(): CMS dates → "Month YYYY"
+│   │   └── route.js               detailRoute(): popup ↔ real CMS page URL (/people/<slug>), title, legacy ?param
 │   └── pages/
 │       └── .gitkeep               Per-page standalone bundles go here
 │

@@ -13,12 +13,14 @@
 // [data-featured-link] gets ?article=<slug>, [data-featured-author] shows the
 // first author, data-tag / data-status / data-date on the data block feed the
 // tags ("Type · Month YYYY") and data-cta2-* a second (outline) button.
-// Opens on card click or ?<param>=<slug>. Prev/next walk the visible cards
+// Opens on card click (URL becomes /<base>/<slug>, the CMS Template page:
+// /research/<slug>, /news/<slug>) or on load from the legacy ?<param>=<slug>. Prev/next walk the visible cards
 // (research-filter hides the others). Esc / overlay closes, focus is trapped.
 // Shell motion and states come from people-profile.css (shared classes).
 // --------------------------------------------------
 import { reducedMotion } from '../utils/motion.js'
 import { formatDates, monthYear } from '../utils/date.js'
+import { detailRoute } from '../utils/route.js'
 import '../styles/people-profile.css'
 import '../styles/project-profile.css'
 import '../styles/list-row.css'
@@ -150,6 +152,7 @@ export default function (elements) {
   root.querySelectorAll('button').forEach((b) => (b.type = 'button'))
   bodyEl?.classList.add('rich-text')
 
+  const route = detailRoute(root, PARAM)
   let current = -1
   let lastFocus = null
   let pushed = false
@@ -200,14 +203,6 @@ export default function (elements) {
     panel.scrollTop = 0
   }
 
-  // ── url ──────────────────────────────────────────────────────────
-  const urlFor = (slug) => {
-    const url = new window.URL(window.location.href)
-    if (slug) url.searchParams.set(PARAM, slug)
-    else url.searchParams.delete(PARAM)
-    return url
-  }
-
   // Cards hidden by research-filter are skipped by prev/next.
   const visible = () => projects.filter((p) => !p.item.hidden)
 
@@ -227,13 +222,9 @@ export default function (elements) {
       panel.focus({ preventScroll: true })
     }
 
-    const url = urlFor(p.slug)
-    if (push && !wasOpen) {
-      window.history.pushState({ project: p.slug }, '', url)
-      pushed = true
-    } else {
-      window.history.replaceState({ project: p.slug }, '', url)
-    }
+    const first = push && !wasOpen
+    route.enter(p.slug, p.name, { push: first })
+    if (first) pushed = true
   }
 
   const step = (dir) => {
@@ -254,18 +245,17 @@ export default function (elements) {
     if (reducedMotion()) done()
     else window.setTimeout(done, 350)
 
-    if (!fromHistory) {
-      if (pushed) window.history.back()
-      else window.history.replaceState(null, '', urlFor(''))
-    }
+    const wasPushed = pushed
     pushed = false
+    route.leave({ replace: !fromHistory && !wasPushed })
+    if (!fromHistory && wasPushed) window.history.back()
     if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true })
   }
 
   // ── wiring ───────────────────────────────────────────────────────
   projects.forEach((p) => {
     if (p.link) {
-      p.link.href = urlFor(p.slug).toString()
+      p.link.href = route.href(p.slug)
       p.link.setAttribute('aria-haspopup', 'dialog')
       p.link.removeAttribute('target')
       const sr = p.link.querySelector('.u-sr-only')
@@ -286,7 +276,7 @@ export default function (elements) {
     if (!p) return
     const link = linkIn(el.querySelector('[data-featured-link]'))
     if (link) {
-      link.href = urlFor(p.slug).toString()
+      link.href = route.href(p.slug)
       link.setAttribute('aria-haspopup', 'dialog')
       const sr = link.querySelector('.u-sr-only')
       if (sr) sr.textContent = `Read the article: ${p.name}`
@@ -352,14 +342,14 @@ export default function (elements) {
   })
 
   window.addEventListener('popstate', () => {
-    const slug = new window.URL(window.location.href).searchParams.get(PARAM)
+    const slug = route.slug()
     const p = projects.find((x) => x.slug === slug)
     if (!p) hide({ fromHistory: true })
     else show(p, { push: false })
   })
 
-  // Deep link: /research?project=<slug>, /news?article=<slug>
-  const initial = new window.URL(window.location.href).searchParams.get(PARAM)
+  // Legacy deep link (?project=, ?article=): open and rewrite to the path
+  const initial = route.slug()
   const start = projects.find((p) => p.slug === initial)
   if (start) show(start, { push: false })
 }

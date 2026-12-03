@@ -6,10 +6,12 @@
 //   [data-person-card]                  card link inside each Collection item
 //   [data-person-data]                  hidden sibling with lead, bio, links,
 //                                       and a nested list of [data-project]
-// Opens on card click or ?person=<slug>, prev/next across every card in page
+// Opens on card click (URL becomes /people/<slug>, the CMS Template page) or
+// on load from the legacy ?person=<slug>, prev/next across every card in page
 // order, Esc / overlay closes, focus is trapped while open.
 // --------------------------------------------------
 import { reducedMotion } from '../utils/motion.js'
+import { detailRoute } from '../utils/route.js'
 import '../styles/people-profile.css'
 
 // DEBUG people-profile: remove before deploy
@@ -98,6 +100,7 @@ export default function (elements) {
   root.querySelectorAll('button').forEach((b) => (b.type = 'button'))
   bioEl?.classList.add('rich-text')
 
+  const route = detailRoute(root, PARAM)
   let current = -1
   let lastFocus = null
   let pushed = false
@@ -171,14 +174,6 @@ export default function (elements) {
   )
   track.addEventListener('scroll', updateTrack, { passive: true })
 
-  // ── url ──────────────────────────────────────────────────────────
-  const urlFor = (slug) => {
-    const url = new window.URL(window.location.href)
-    if (slug) url.searchParams.set(PARAM, slug)
-    else url.searchParams.delete(PARAM)
-    return url
-  }
-
   // ── open / close ─────────────────────────────────────────────────
   const show = (i, { push = true } = {}) => {
     const n = people.length
@@ -205,13 +200,9 @@ export default function (elements) {
       panel.focus({ preventScroll: true })
     }
 
-    const url = urlFor(p.slug)
-    if (push && !wasOpen) {
-      window.history.pushState({ person: p.slug }, '', url)
-      pushed = true
-    } else {
-      window.history.replaceState({ person: p.slug }, '', url)
-    }
+    const first = push && !wasOpen
+    route.enter(p.slug, p.name, { push: first })
+    if (first) pushed = true
   }
 
   const hide = ({ fromHistory = false } = {}) => {
@@ -224,17 +215,16 @@ export default function (elements) {
     if (reducedMotion()) done()
     else window.setTimeout(done, 350)
 
-    if (!fromHistory) {
-      if (pushed) window.history.back()
-      else window.history.replaceState(null, '', urlFor(''))
-    }
+    const wasPushed = pushed
     pushed = false
+    route.leave({ replace: !fromHistory && !wasPushed })
+    if (!fromHistory && wasPushed) window.history.back()
     if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true })
   }
 
   // ── wiring ───────────────────────────────────────────────────────
   people.forEach((p, i) => {
-    p.card.href = urlFor(p.slug).toString()
+    p.card.href = route.href(p.slug)
     p.card.setAttribute('aria-haspopup', 'dialog')
     p.card.addEventListener('click', (e) => {
       console.log('[people-profile] card click', p.slug)
@@ -253,7 +243,7 @@ export default function (elements) {
   shareBtn?.addEventListener('click', async () => {
     const p = people[current]
     if (!p) return
-    const url = urlFor(p.slug).toString()
+    const url = route.url(p.slug)
     try {
       if (window.navigator.share) {
         await window.navigator.share({ title: p.name, url })
@@ -296,14 +286,14 @@ export default function (elements) {
   })
 
   window.addEventListener('popstate', () => {
-    const slug = new window.URL(window.location.href).searchParams.get(PARAM)
+    const slug = route.slug()
     const i = people.findIndex((p) => p.slug === slug)
     if (i === -1) hide({ fromHistory: true })
     else show(i, { push: false })
   })
 
-  // Deep link: /people?person=<slug>
-  const initial = new window.URL(window.location.href).searchParams.get(PARAM)
+  // Legacy deep link /people?person=<slug>: open and rewrite to /people/<slug>
+  const initial = route.slug()
   const start = people.findIndex((p) => p.slug === initial)
   if (start !== -1) show(start, { push: false })
 

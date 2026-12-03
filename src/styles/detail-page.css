@@ -1,0 +1,57 @@
+/* detail-page: CMS Template pages built as the popup at full width.
+   Layout lives on the Webflow classes (profile-page, person-modal_* with the
+   cc-page combos); this only makes [hidden] win over their display: flex. */
+[data-component='detail-page'] [hidden] {
+  display: none !important;
+}
+
+/* Names list ("By A, B and C"): inline, with commas and "and" */
+[data-detail-names],
+[data-detail-names] .w-dyn-items {
+  display: inline-flex;
+  flex-wrap: wrap;
+}
+
+[data-detail-names] .w-dyn-item:not(:last-child)::after {
+  content: ',\00a0';
+}
+
+[data-detail-names] .w-dyn-item:nth-last-child(2)::after {
+  content: '\00a0and\00a0';
+}
+
+/* Avatars list (Research team, News authors): same 36px overlapping
+   bubbles as .project-avatar in the popup */
+[data-detail-avatars] .w-dyn-items {
+  display: flex;
+}
+
+[data-detail-avatars] .w-dyn-item {
+  display: inline-flex;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 2px solid var(--_color---neutral--white);
+  border-radius: 100px;
+  background-color: var(--_color---secondary--bright-blue-light);
+}
+
+[data-detail-avatars] .w-dyn-item + .w-dyn-item {
+  margin-left: -0.5rem;
+}
+
+[data-detail-avatars] img {
+  width: 125%;
+  height: 125%;
+  max-width: none;
+  object-fit: cover;
+  object-position: 50% 0;
+  margin-top: 25%;
+}
+
+[data-detail-avatars] .w-dyn-empty {
+  display: none;
+}

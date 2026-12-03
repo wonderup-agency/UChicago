@@ -11,6 +11,8 @@
 // --------------------------------------------------
 import { formatDates } from '../utils/date.js'
 import '../styles/news-article.css'
+// Author avatars ([data-detail-avatars]) share the template-page styles.
+import '../styles/detail-page.css'
 
 const text = (el) => (el ? el.textContent.trim() : '')
 

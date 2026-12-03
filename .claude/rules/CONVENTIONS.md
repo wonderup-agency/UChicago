@@ -80,6 +80,12 @@ Components are registered in `src/components.js` as an array of `{ selector, imp
 
 - Bind the date as text and add `data-date-format="month"` (or put the raw date in a `data-date` attribute); `formatDates()` from `src/utils/date.js` turns it into "Month YYYY".
 
+## CMS detail popups
+
+- Every CMS item that opens in a popup also has a real page: its CMS Template (`/people/<slug>`, `/research/<slug>`, `/news/<slug>`), built as the popup at full width with a close X that links to the listing. That page is what Google indexes and what shared links open.
+- In the listing, the trigger is a real `<a href="/<base>/<slug>">`. The component opens the panel on click and syncs the URL and tab title with `detailRoute()` from `src/utils/route.js` (pushState on open, back closes). Never use a query param (`?person=`) as the item's URL; legacy params are only read to redirect to the path.
+- SEO title of every template: `{Name} | Entrepreneurship Research Lab | Chicago Booth` (same as the title the popup sets).
+
 ## Error Handling
 
 - Components wrap in try/catch — a failing component doesn't break others
