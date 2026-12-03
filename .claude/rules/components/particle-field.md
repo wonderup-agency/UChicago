@@ -2,7 +2,7 @@
 
 `src/components/particle-field.js` + `src/styles/particle-field.css`. Data: `src/data/particles.json` (served from `dist/data/`).
 
-Webflow: `data-component="particle-field"` on the fixed `.particle-field` host. Shapes are anchored with `data-particles-state="hero|flow|research|dust|team|arc|off"` (+ `data-dir="1|-1"` on flows).
+Webflow: `data-component="particle-field"` on the fixed `.particle-field` host. Shapes are anchored with `data-particles-state="hero|flow|research|dust|team|arc|off"` (+ `data-dir="1|-1"` on flows, `data-shape` on `arc` anchors).
 
 ## How it works
 
@@ -31,7 +31,10 @@ Both vertex shaders share one GLSL block (`COMMON`: helpers, `state()`, `idleMot
 
 ## Other pages
 
-- Research (`/research`): its own `.particle-field` host and an `arc` anchor (`.particle-anchor[data-particles-state="arc"]`, absolute at the top of `.page-wrapper`, 53.3rem tall). The arc is the Figma "Masked Hero asset" (secondary hero tier, still a placeholder per the designer): 1,875 dots from the Union vector, stored in `particles.json` → `arc` (`n`, `w` 991, `h` 853, `b`) in frame px. It is always a layer (never part of the traveler): right-aligned, scale `min(1.25, vw/1440)` (×1.6 on mobile), clipped to its 991×853 frame via `uClip`, fades in like the other layers and breathes gently (`MOT` 0.6). The union lost per-dot opacity, so opacity is derived from dot size. To swap the final asset: re-export the node as SVG and rebuild the `arc` entry (circle subpaths → x, y, r, op).
+- Header illustrations (`arc` anchors, always layers, never part of the traveler). The shape comes from `data-shape` on the anchor; without it the anchor draws the old Union arc (`particles.json` → `arc`). Shapes live in `particles.json` → `illus.<name>` (`n`, `w`, `h`, `fit`, `b`), already placed in their Figma frame px. They come from the Figma component "hero Illustration" (11619:15298), read from the vector subpaths (one circle per subpath: center, radius, fill opacity) and sampled to ~1,700 dots:
+  - `galaxy` (variant Default) → Events (`/events`), `globe` (Variant3) → Research (`/research`). `fit: hero`: frame 991×853 ("Masked Hero asset" at x 608 of the 1440 page), anchor `.particle-anchor[data-particles-state="arc"]` absolute at the top of `.page-wrapper` (53.3rem tall), right-aligned, scale `min(1.25, vw/1440)` (×1.6 on mobile), clipped to the frame via `uClip`.
+  - `terrain` (Variant2) → News featured card. `fit: card`: frame 750×572 (Figma "Frame 1"), anchor = `.news-featured_media` itself; the frame covers the element (object-fit: cover, centered) and is clipped to it with the card's corner radius. The media and the card are transparent in Webflow so the canvas shows through; the light glow stays at 55%.
+  - All fade in like the other layers and breathe gently (`MOT` 0.6), no cursor interaction. To swap a shape: re-run the extraction on the Figma variant (frame offset + scale of the instance) and replace `illus.<name>`.
 
 ## Hero readability
 

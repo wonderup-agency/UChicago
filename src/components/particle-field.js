@@ -555,20 +555,31 @@ function buildStates(D) {
   })
   const teamBuf = toBuf(teamItems)
 
-  // Arc: dots in Figma frame px (0..arcW, 0..arcH), spread over the
-  // particles by x like the team bend; the rest stay hidden.
-  const arcSorted = arc.slice().sort((a, b) => a.x - b.x)
-  const arcItems = [...Array(N)].map(() => ({
-    x: R() * (D.arc ? D.arc.w : 1),
-    y: R() * (D.arc ? D.arc.h : 1),
-    r: 1,
-    op: 0,
-    e: 1,
-  }))
-  arcSorted.forEach((d, j) => {
-    arcItems[byDustX[Math.floor(((j + 0.5) * N) / arcSorted.length)]] = d
+  // Header shapes (arc + the Figma "hero Illustration" variants): dots in
+  // their frame px (0..w, 0..h), spread over the particles by x like the team
+  // bend; the rest stay hidden.
+  const spread = (dots, w, h) => {
+    const sorted = dots.slice().sort((a, b) => a.x - b.x)
+    const items = [...Array(N)].map(() => ({
+      x: R() * w,
+      y: R() * h,
+      r: 1,
+      op: 0,
+      e: 1,
+    }))
+    sorted.forEach((d, j) => {
+      items[byDustX[Math.floor(((j + 0.5) * N) / sorted.length)]] = d
+    })
+    return toBuf(items)
+  }
+  const arcBuf = spread(arc, D.arc ? D.arc.w : 1, D.arc ? D.arc.h : 1)
+  // shapes[''] is the arc; others come from D.illus (fit: hero | card).
+  const shapes = { '': { w: D.arc ? D.arc.w : 1, h: D.arc ? D.arc.h : 1 } }
+  const illusBufs = {}
+  Object.entries(D.illus || {}).forEach(([name, e]) => {
+    shapes[name] = { w: e.w, h: e.h, fit: e.fit }
+    illusBufs[`arc:${name}`] = spread(decode(e, 4), e.w, e.h)
   })
-  const arcBuf = toBuf(arcItems)
 
   const rand = new Float32Array(N * 4)
   for (let i = 0; i < rand.length; i++) rand[i] = R()
@@ -583,9 +594,10 @@ function buildStates(D) {
       dust: dustBuf,
       team: teamBuf,
       arc: arcBuf,
+      ...illusBufs,
       off: offBuf,
     },
-    arcSize: D.arc ? [D.arc.w, D.arc.h] : [1, 1],
+    shapes,
     rand,
   }
 }
@@ -611,7 +623,7 @@ function collectKeys(mobile) {
     if (!(type in KIND)) return
     // The arc is a standalone header asset: never part of the traveler.
     if (type === 'arc') {
-      layers.push({ type, els: [el], dir: 0 })
+      layers.push({ type, els: [el], dir: 0, shape: el.dataset.shape || '' })
       return
     }
     // Research panes are consecutive: the group ends at the first non-research
@@ -822,7 +834,12 @@ export default async function (elements) {
   // The first river after research is the "rush" one (25 nov feedback).
   const rushKey = layerKeys.find((k) => k.type === 'band')
   layerKeys.forEach((k) => {
-    const seg = ['band', 'team', 'arc'].includes(k.type) ? k.type : 'off'
+    const seg =
+      k.type === 'arc' && k.shape
+        ? `arc:${k.shape}`
+        : ['band', 'team', 'arc'].includes(k.type)
+          ? k.type
+          : 'off'
     k.layer = makeLayer(k.type, seg, k === rushKey)
   })
   const heroGeos = [
@@ -873,6 +890,18 @@ export default async function (elements) {
       case 'team':
         return [r.left + r.width / 2, r.top + r.height / 2, r.width / 1360, 2]
       case 'arc': {
+        // Card illustration (News featured card): the frame covers the
+        // anchor (like object-fit: cover), centered.
+        const sh = shapeOf(k)
+        if (sh.fit === 'card') {
+          const s = Math.max(r.width / sh.w, r.height / sh.h)
+          return [
+            r.left + (r.width - sh.w * s) / 2,
+            r.top + (r.height - sh.h * s) / 2,
+            s,
+            0,
+          ]
+        }
         // Figma frame: 991 x 853 at x 608 of a 1440 page, top of the page.
         // Scales with the viewport (capped), right-aligned, starts at the
         // anchor's top. Dots are stored from the frame's top-left.
@@ -883,6 +912,7 @@ export default async function (elements) {
         return [vw / 2, vh / 2, Math.max(vw / 1440, vh / 900), 0]
     }
   }
+  const shapeOf = (k) => S.shapes[k.shape] || S.shapes['']
   const arcScale = () =>
     Math.min(1.25, window.innerWidth / 1440) * (isMobile() ? 1.6 : 1)
   const smoother = (t) => t * t * t * (t * (t * 6 - 15) + 10)
@@ -1043,12 +1073,22 @@ export default async function (elements) {
         if (k.type === 'arc') {
           // Arc: clipped to its Figma frame (an overflow-hidden image).
           const [ax, ay, as] = anchor(k)
-          L.uniforms.uClip.value.set(
-            ax,
-            ay,
-            ax + S.arcSize[0] * as,
-            ay + S.arcSize[1] * as
-          )
+          const sh = shapeOf(k)
+          if (sh.fit === 'card') {
+            // Card media: clipped to the element (overflow hidden), with the
+            // card's corner radius (its own, or its parent card's).
+            const el = k.el()
+            const m = el.getBoundingClientRect()
+            L.uniforms.uClip.value.set(m.left, m.top, m.right, m.bottom)
+            if (k.clipR == null) {
+              const rad = (e) =>
+                parseFloat(window.getComputedStyle(e).borderTopLeftRadius) || 0
+              k.clipR = rad(el) || rad(el.parentElement)
+            }
+            L.uniforms.uClipR.value = k.clipR
+          } else {
+            L.uniforms.uClip.value.set(ax, ay, ax + sh.w * as, ay + sh.h * as)
+          }
         }
         const card = k.type === 'team' && k.el().closest('.home-card')
         if (card) {
